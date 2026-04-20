@@ -1,0 +1,275 @@
+18a19,27
+> * 03-APR-2008, M. Vogt (DESY)
+> *   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+> *   Modifed tmlcav routine;
+> *   Set nvers = '8.51/17' to indicate DESY modified version
+> *   Astuce needs ``desy'' option to activate changes !
+> * 15-FEB-2007, W. Decking (DESY)
+> *   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+> *   elegant at low energies
+> *   Set nvers = '8.51/16' to indicate DESY modified version
+2365c2374
+< *     lcavity.
+---
+> *     LCAVITY.
+4155a4165,4169
+> *wd   nvers = '8.51/15s'
+> *mv   nvers = '8.51/16'
+> +if desy
+>       nvers = '8.51/17'
+> +el
+4157c4171
+< 
+---
+> +ei
+56532a56547,56550
+> +if desy
+>       double precision one
+>       parameter         (one = 1.0d0)
+> +ei
+56646a56665,56668
+> +if desy
+>                 if (isp .eq. 27) call tmlcav(.false., .false., one,
+>      +            orbt, fmap, el, ek, re, te)
+> +el
+56648a56671
+> +ei
+62450a62474,62476
+> +if desy
+>       subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
+> +el
+62451a62478
+> +ei
+62458a62486,62488
+> +if desy
+> *   FRACT     (real)    fraction of lcav map to be computed            *
+> +ei
+62469a62500,62522
+> +if desy
+> * Modified: 03-APR-2008, M. Vogt (DESY)                                *
+> *   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+> *   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+> *   despite its non--symplecticity, can be written as                  *
+> *   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+> *    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+> *    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
+> *    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+> *   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+> *   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+> *   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+> *   RZMatrix has the semi-group property of a flow-map, i.e.           *
+> *   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+> *     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+> *   sliced arbitrarily. For the time being, every slice has it's own   *
+> *   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+> *   accumulate through composition of slices (kick and anti-kick       *
+> *   cancel), and is thus harmless.                                     *
+> * Modified: 15-FEB-2007, W. Decking (DESY                              *
+> *   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+> *   elegant at low energies                                            *
+> +ei
+62493a62547,62549
+> +if desy
+>       double precision  fract, dlf, def
+> +ei
+62505a62562,62566
+> +if desy
+>       double precision deltae, phi0, freq, eloss, volt_err, vrf,
+>      +phirf, etas, denergy, factor, alag_err, omega
+>       double precision alph
+> +el
+62507a62569
+> +ei      
+62523a62586,62591
+> +if desy
+> *--- only specified fraction -> new variable dlf
+>       dlf  = el * fract
+>       fmap = dlf .ne. 0.0
+>       if (.not. fmap) return
+> +ei
+62525a62594,62598
+> +if desy
+> *--- only specified fraction -> new variable def
+> *--- average gradient is independent of fract : deltae/el = def/dlf
+>       def = deltae * fract 
+> +ei
+62533a62607,62610
+> +if desy
+> *--- only specified fraction / overwrite local eloss
+>       eloss = eloss * fract
+> +ei
+62539a62617,62620
+> +if desy
+> *--- only specified fraction / overwrite local volt_err
+>       volt_err = volt_err * fract
+> +ei
+62543a62625,62628
+> +if desy
+>       if (def .ne. zero .or. volt_err .ne. zero .or.
+>      +    eloss .ne. zero) then
+> +el
+62545a62631
+> +ei
+62549a62636,62638
+> +if desy
+>         vrf = ten3m * def
+> +el
+62550a62640
+> +ei
+62586c62676,62679
+<         denergy = vrf * cos(phirf) - eloss ! gev
+---
+> +if desy
+> *     (NOTE2: vrf & eloss propto fract => sum_over_splits gives full denergy !)
+> +ei
+>         denergy = vrf * cos(phirf) - eloss ! GeV
+62596a62690,62716
+> +if desy
+> *--- Implement Rosenzweig-Serafini Matrix
+>         call m66one(re)
+>         re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+>      +          / (one + deltas)
+>         re(6,6) = ener1 / (ener1 + denergy)
+>         alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+>         re(1,1) = cos(alph)
+>         re(3,3) = re(1,1)
+>         re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+>         re(4,4) = re(2,2)
+>         if (abs(denergy/ener1) .lt. ten6m) then
+>          factor = one
+>         else
+>          factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+>         endif
+>         re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+>         re(3,4) = re(1,2)
+>         if (abs(denergy/ener1) .lt. ten6m) then
+>          factor = zero
+>         else
+>          factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+>      +          *sin(alph)
+>         endif
+>         re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+>         re(4,3) = re(2,1)
+> +el
+62610a62731
+> +ei
+62613a62735,62737
+> +if desy
+>         re(5,6) = dlf / (betas * gammas) ** 2
+> +el
+62615c62739
+< 
+---
+> +ei
+62619a62744,62746
+> +if desy
+>           rw(2,1) = -denergy / dlf / two / en0
+> +el
+62620a62748
+> +ei
+62623a62752,62754
+> +if desy
+>           rw(2,1) = +denergy / dlf / two / (en0+denergy)
+> +el
+62624a62756
+> +ei
+62635a62768,62770
+> +if desy
+>           te(1,2,6) = - dlf / (two * beta)
+> +el
+62636a62772
+> +ei
+63040a63177,63179
+> +if desy
+>         call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
+> +el
+63041a63181
+> +ei
+72372a72513,72515
+> +if desy
+>       if( chrom ) call m66scl(f, rep, frep) 
+> +el
+72373a72517
+> +ei
+74535a74680,74683
+> +if desy
+> * Modified: 03-APR-2008, M. Vogt (DESY)                                *
+> *   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
+> +ei
+74584a74733,74735
+> +if desy
+>       parameter         (maxcol = 71)
+> +el
+74586c74737
+< 
+---
+> +ei
+74600a74752,74754
+> +if desy
+>       double precision energy
+> +ei
+74628a74783,74785
+> +if desy
+>       equivalence (energy, table(71))
+> +ei
+74650a74808,74810
+> +if desy
+>       data madnam(71) / 'ENERGY' /
+> +ei
+74721a74882,74890
+> +if desy
+> *---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+>                if (kflag .eq. 3) then
+>                   call tmdrf(.true.,.false.,fract,orbit,fmap,
+>      +                 el,ek,re,te)
+>                endif
+>                go to 500
+> *----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
+> +ei
+74729a74899,74901
+> +if desy
+>                 call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
+> +el
+74730a74903
+> +ei
+74994c75167,75170
+< 
+---
+> +if desy
+> *---- Energy
+>             energy = ener1
+> +ei
+75183a75360,75363
+> +if desy
+> * Modified: 03-APR-2008, M. Vogt (DESY)                                *
+> *   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
+> +ei
+75197a75378,75381
+> +if desy
+> +ca optic1
+> +ca option
+> +ei
+75217a75402,75407
+> +if desy
+>       double precision zero, ener_st
+>       parameter (zero = 0.d0)
+>       logical           anylcav
+> +ei
+> 
+75294a75485,75491
+> +if desy
+>       if (anylcav()) then
+>          ener1 = ener0
+>          if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+>       endif
+>       ener_st = en0
+> +ei
+75318a75516,75518
+> +if desy
+>         if (anylcav()) call enget
+> +ei
+75328a75529,75532
+> +if desy
+>       en0 = ener_st
+> +ei
+> 

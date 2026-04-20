@@ -16,6 +16,64 @@
 * fallout from making these changes to the dict-file.
 *
 *-------------------------------------------------------------------------------
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate modified version                                           
 * 03-NOV-2006, M. Woodley (SLAC)
 *    Set nvers = '8.51/15s' to indicate SLAC modified version
 * 02-NOV-2006, M. Woodley (SLAC)
@@ -2362,7 +2420,7 @@
      +              metltg = mee2g  + mcsiz, meksg  = metltg + mcsiz,
      +              meh1g  = meksg  + mcsiz, meh2g  = meh1g  + mcsiz,
      +              megapg = meh2g  + mcsiz, meintg = megapg + mcsiz)
-*     lcavity.
+*     LCAVITY.
       parameter    (mee0l  = melen  + mcsiz, medel  = mee0l  + mcsiz,
      +              mephil = medel  + mcsiz, mefrql = mephil + mcsiz,
      +              melosl = mefrql + mcsiz, mevoll = melosl + mcsiz,
@@ -4104,6 +4162,11 @@
 *     no liability whatsoever resulting from its use.                  *
 *                                                                      *
 *     Program  and documentation are provided solely for the use  of   *
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/17'
++el
 *     the organization to which they are distributed.                  *
 *                                                                      *
 *     This program  may  not  be  copied  or  otherwise  distributed   *
@@ -4113,6 +4176,11 @@
 *     The material cannot be sold. CERN should be  given  credit  in   *
 *     all references.                                                  *
 *                                                                      *
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/17'
++el
 *----------------------------------------------------------------------*
 +ca aparam
 +ca erdata
@@ -4122,6 +4190,11 @@
 +ca refer
 +ca lnlink
 +ca status
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/17'
++el
 +ca tmcomm
 +ca zunit
 +ca ablink
@@ -4131,15 +4204,25 @@
       integer ierr,iloglv,mtbfil
       double precision dipx,dipy,elrad,one,zero
 +if doom
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/17'
++el
       integer iargc,k,lch
 +ei
-
++ei
       parameter         (mtbfil = 72)
       parameter         (one = 1.0d0, zero = 0.0d0)
-
++ei
       integer           idate(2), itime(2)
       logical           intrac, vflag
       character*(mcfil) fname
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/17'
++el
 +if doom
       character*80      inp_line
       character*(mcstr) filename
@@ -4150,17 +4233,23 @@
       character*4       dvers
 +ei
       data              vflag / .false. /
-
++ei
 *--- set version
 *mdw  nvers = '8.51/15'
-      nvers = '8.51/15s'
-
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/17'
++el
+*wd   nvers = '8.51/15s'
+      nvers = '8.51/16'
++ei
 *---- Initialize ZEBRA system and I/O system.
       iloglv = - 2
       call mzebra(iloglv)
       call chinit
       call flinit
-
++ei
 +if unix
 *---- UNIX Version.
       vflag = .true.
@@ -4171,7 +4260,7 @@
       vflag = .true.
       cvers = 'Windows'
 +ei
-
++ei
 *---- Initialize timer.
       call timest(1.0e9)
 
@@ -56498,6 +56587,14 @@ c------------------------
 +ca dmcommon
 +ei
 +ca beam
++if desy
+      double precision one
+      parameter         (one = 1.0d0)
++if desy
+      double precision one
+      parameter         (one = 1.0d0)
++ei
++ei
       integer           isp
       logical           domap, anylcav, fmap
       double precision  el, orbt(6), ek(6), re(6,6), te(6,6,6)
@@ -56520,16 +56617,32 @@ c------------------------
 *   SIG                 Signs for reflection.
 *   CM                  Centre of machine.
       dimension         data(6)
++if desy
+      double precision one
+      parameter         (one = 1.0d0)
++ei
       equivalence       (v0(1), data(1)), (theta0, data(4))
       equivalence       (phi0,  data(5)), (psi0,   data(6))
 *   tm  temporary centre
 *   tx  closure error
++if desy
+      double precision one
+      parameter         (one = 1.0d0)
++ei
       dimension         t(3), tm(3), tx(3)
       equivalence       (t(1), theta), (t(2), phi), (t(3), psi)
 +ca maxlin
 +ca pi
       parameter         (twopi = 2.0d0 * pi, utwopi = 1.0d0 / twopi)
       logical tfsf
++if desy
++if desy
+      double precision one
+      parameter         (one = 1.0d0)
++ei
+      double precision one
+      parameter         (one = 1.0d0)
++ei
 +if doom
       integer j, lzero, ncsurv, ndelta
 *   ts  centre + closure error
@@ -56603,9 +56716,19 @@ c------------------------
 *---- Clear counts.
       npage = 0
       nline = maxlin
++if desy
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
       l_seq = 0
++if desy
++ei
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
 +if doom
       do i = 1, 3
++ei
         tm(i) = 0.d0
       enddo
 +ei
@@ -56624,14 +56747,29 @@ c------------------------
             suml = suml + elmlen
             sums = sums + arclen
             call sutrak(v, w, ve, we)
++if desy
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
             call suangl(w, theta, phi, psi)
 +if doom
++ei
++if desy
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
             do i = 1, 3
               tm(i) = tm(i) + v(i)
++ei
             enddo
             if (tape .and. selt) then
++if desy
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
               l_seq = l_seq + 1
               elm_nam(l_seq) = elmnam
++ei
               occt(l_seq) = iocc
               s_coord(1, l_seq) = suml
               do j = 1, 3
@@ -56644,8 +56782,13 @@ c------------------------
             if (tape) then
               if (domap) then
                 isp = iq(lcelm+mbsp)
++if desy
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
                 if (isp .eq. 27) call tmlcav(.false., .false.,
      +            orbt, fmap, el, ek, re, te)
++ei
               endif
               if (tfsf)  then
                 write
@@ -62392,13 +62535,24 @@ c------------------------
 
 *---- Second-order terms.
       if (fsec) then
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++el
         call uzero(te, 1, 216*mwflt)
++ei
       endif
 
       end
 +dk tminv
       subroutine tminv(rs, ts, rd, td)
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++if desy
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
++el
       implicit none
++ei
 *----------------------------------------------------------------------*
 * Purpose:                                                             *
 *   Invert a TRANSPORT map.                                            *
@@ -62406,10 +62560,105 @@ c------------------------
 *   RS(6,6), TS(6,6,6)  Source map.                                    *
 * Output:                                                              *
 *   RD(6,6), TD(6,6,6)  Destination map.                               *
++if desy
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++el
++el
++ei
++if desy
++ei
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
++if desy
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
++if desy
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
+*   cancel), and is thus harmless.                                     *
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
+*   cancel), and is thus harmless.                                     *
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
+*   cancel), and is thus harmless.                                     *
++if desy
+      double precision  fract, dlf, def
++ei
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
 *----------------------------------------------------------------------*
 +ca aparam
++if desy
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
+      double precision alph
++el
       integer i,i1,i2,i3,k
       double precision rd,rs,t,td,tr,trr,ts
++ei      
       dimension         rs(6,6), ts(6,6,6), rd(6,6), td(6,6,6)
       dimension         tr(6), trr(6,6,6)
 
@@ -62417,94 +62666,518 @@ c------------------------
       call m66inv(rs, rd)
 
 *---- Invert second order part.
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
++if desy
+      double precision  fract, dlf, def
++if desy
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
+      fmap = dlf .ne. 0.0
+      if (.not. fmap) return
++ei
++ei
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
++if desy
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
++if desy
+      double precision  fract, dlf, def
++ei
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
++if desy
+*--- only specified fraction / overwrite local eloss
+      eloss = eloss * fract
++ei
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
++if desy
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
++if desy
+*--- only specified fraction / overwrite local volt_err
+      volt_err = volt_err * fract
++ei
+      double precision alph
++el
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++el
++ei      
+*   cancel), and is thus harmless.                                     *
++ei
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
++if desy
+        vrf = ten3m * def
++el
++if desy
++ei
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
+      double precision alph
++el
       do 50 i1 = 1, 6
       do 50 i2 = 1, 6
++ei      
         do 20 i = 1, 6
           t = 0.0
           do 10 k = 1, 6
++if desy
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
+      fmap = dlf .ne. 0.0
+      if (.not. fmap) return
++ei
             t = t + ts(i1,i,k) * rd(k,i2)
    10     continue
++if desy
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
           tr(i) = t
    20   continue
         do 40 i3 = i2, 6
           t = 0.0
           do 30 i = 1, 6
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++el
++if desy
+*--- only specified fraction / overwrite local eloss
+      eloss = eloss * fract
++ei
             t = t + tr(i) * rd(i,i3)
++ei
    30     continue
++if desy
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
++if desy
+*--- only specified fraction / overwrite local volt_err
+      volt_err = volt_err * fract
++ei
+      fmap = dlf .ne. 0.0
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
+      if (.not. fmap) return
++ei
           trr(i1,i2,i3) = t
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++el
    40   continue
++if desy
++ei
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
++ei
++if desy
+        vrf = ten3m * def
++el
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
    50 continue
-
++ei
++ei
       do 70 i1 = 1, 6
       do 70 i2 = 1, 6
++if desy
+      double precision  fract, dlf, def
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
++ei
++ei
++if desy
++if desy
+*--- only specified fraction / overwrite local eloss
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
+      eloss = eloss * fract
++ei
++ei
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
       do 70 i3 = i2, 6
         t = 0.0
         do 60 i = 1, 6
           t = t - rd(i1,i) * trr(i,i2,i3)
++if desy
+*--- only specified fraction / overwrite local volt_err
+      volt_err = volt_err * fract
++ei
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
    60   continue
++ei
         td(i1,i2,i3) = t
         td(i1,i3,i2) = t
    70 continue
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++el
 
++if desy
++ei
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
+      double precision alph
++el
++if desy
+        vrf = ten3m * def
++el
       end
++ei
 +dk tmlcav
++ei      
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
++if desy
++ei
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
+      fmap = dlf .ne. 0.0
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
+      if (.not. fmap) return
++ei
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
++if desy
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
+*   cancel), and is thus harmless.                                     *
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++el
++if desy
+*--- only specified fraction / overwrite local eloss
+      eloss = eloss * fract
++ei
       subroutine tmlcav(fsec, ftrk, orbt, fmap, el, ek, re, te)
++ei
 *----------------------------------------------------------------------*
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
 * Purpose:                                                             *
 *   TRANSPORT map for traveling wave accelerator (LCAVITY element)     *
 *   with modification to the nominal energy.                           *
++if desy
+*--- only specified fraction / overwrite local volt_err
+      volt_err = volt_err * fract
++ei
 * Input:                                                               *
 *   FSEC      (logical) If true, return second order terms.            *
 *   FTRK      (logical) If true, track orbit.                          *
++if desy
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++ei
++el
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
++ei
 * Input/output:                                                        *
 *   ORBT(6)   (real)    Closed orbit.                                  *
 * Output:                                                              *
 *   FMAP      (logical) If true, element has a map.                    *
++if desy
+        vrf = ten3m * def
++el
 *   EL        (real)    Element length.                                *
++ei
 *   EK(6)     (real)    Kick due to element.                           *
 *   RE(6,6)   (real)    Transfer matrix.                               *
 *   TE(6,6,6) (real)    Second-order terms.                            *
 * Important common data:                                               *
++if desy
+      double precision  fract, dlf, def
++ei
 *   LCELM     /REFER/   Current element bank.                          *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
++if desy
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
+      double precision alph
++el
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
++ei      
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
+*   cancel), and is thus harmless.                                     *
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
++if desy
+* Modified: 15-FEB-2007, W. Decking (DESY                             *
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
++if desy
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
+      fmap = dlf .ne. 0.0
+      if (.not. fmap) return
++ei
 * Modified: 15-SEP-2006, M. Woodley (SLAC)                             *
 *   Track the orbit if requested (suppress symplectification of the    *
++if desy
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
 *   transfer matrix)                                                   *
 * Modified: 02-MAY-2003, M. Woodley (SLAC)                             *
 *   Compute beam loading energy loss even if structure is not excited  *
 * Modified: 29-JUL-2000, M. Woodley (SLAC)                             *
++ei
 *   Fix bug in structure edge focussing matrix multiplication          *
 * Modified: 21-SEP-1999, M. Woodley (SLAC)                             *
 *   Convert to standard MAD units (electric voltage in MV, frequency   *
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
 *   in MHz, phase angles in multiples of 2pi); ELOSS attribute units   *
++if desy
+*--- only specified fraction / overwrite local eloss
+      eloss = eloss * fract
++ei
 *   are V/C; use DODEFL flag to turn on/off edge focusing              *
 * Modified: 07-SEP-1999, M. Woodley (SLAC)                             *
 *   Set FMAP=.TRUE. when transfer matrix is computed here              *
 * Created:  28-DEC-1998, T. Raubenheimer (SLAC)                        *
 *   Routine copied and modified from TMRF and based on calculation in  *
 *   Tor's MAD; transfer matrix is based on TRANSPORT matrix plus       *
++if desy
+*--- only specified fraction / overwrite local volt_err
+      volt_err = volt_err * fract
++ei
 *   velocity terms from TMDRIF; includes end focusing from structures  *
 *   (first order only); change third input argument from ORBIT to ORBT *
 *----------------------------------------------------------------------*
-
++if desy
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++el
+      double precision  fract, dlf, def
++ei
++ei
++ei
       implicit none
 +ca aparam
       logical           fsec, ftrk, fmap
++if desy
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
+        vrf = ten3m * def
++ei
++el
       double precision  el,orbt(6), ek(6), re(6,6), te(6,6,6)
++ei
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
 +ca memdum
++ei
 +ca message
 +ca bankhead
 +ca cmdgroup
 +ca elmgroup
 +ca option
 +ca optic1
++if desy
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
+      double precision alph
++el
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
 +ca beam
++ei
 +ca refer
++ei      
 +ca stflag
 +ca physicpm
 +ca pi
       double precision deltae, phi0, freq, eloss, volt_err, vrf,
      +phirf, etas, denergy, fact, alag_err, omega
++if desy
+      double precision alph
++ei      
       double precision twopi,ten3m,ten3p,ten6m,ten6p,zero,half,
      +one,two,three
       parameter         (twopi = 2.0 * pi)
@@ -62512,34 +63185,129 @@ c------------------------
       parameter         (ten6m = 1.0d-6, ten6p = 1.0d+6)
       parameter         (zero = 0.0d0, half = 0.5d0)
       parameter         (one = 1.0d0, two = 2.0d0, three = 3.0d0)
-
++ei
++if desy
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
+      fmap = dlf .ne. 0.0
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
+      if (.not. fmap) return
++ei
++ei
       double precision  rw(6,6)
       logical           error
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
++if desy
++ei
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
       logical           dodefl, state
       data              dodefl /.true./
-
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
+        re(6,6) = ener1 / (ener1 + denergy)
++ei
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
++ei
 *---- Fetch data from pool.
 *--- length in m
       call ucopy(q(lcelm+melen), el, mwflt)
 *--- deltae in MeV
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
       call ucopy(q(lcelm+melen+2*mcsiz), deltae, mwflt)
++ei
++if desy
+*--- only specified fraction / overwrite local eloss
+      eloss = eloss * fract
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
++ei
++ei
 *--- phi0 in radians/2pi
       call ucopy(q(lcelm+melen+3*mcsiz), phi0, mwflt)
 *--- freq in MHz
       call ucopy(q(lcelm+melen+4*mcsiz), freq, mwflt)
++ei
 
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
 *---- Get energy loss if it was set - otherwise it is zero.
++ei
++if desy
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
+*--- only specified fraction / overwrite local volt_err
++ei
+      volt_err = volt_err * fract
++ei
 *--- eloss in V/C
       call ucopy(q(lcelm+melen+5*mcsiz), eloss, mwflt)
 *--- convert to MeV
       eloss = (ten6m * eloss) * (qelect * parnum)
-
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++el
++ei
 *---- Get errors (parameters #8 and #9).
++ei
 *--- volt_err in MeV
       call ucopy(q(lcelm+melen+6*mcsiz), volt_err, mwflt)
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
 *--- alag_err in radians/2pi
++ei
       call ucopy(q(lcelm+melen+7*mcsiz), alag_err, mwflt)
++if desy
+        vrf = ten3m * def
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
++el
++ei
 
++ei
 *---- If structure is excited, or if there's beam loading, use full map.
       if (deltae .ne. zero .or. volt_err .ne. zero .or.
      +    eloss .ne. zero) then
@@ -62549,7 +63317,11 @@ c------------------------
 *--- vrf, volt_err, eloss in GeV
         vrf = ten3m * deltae
         volt_err = ten3m * volt_err
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
         eloss = ten3m * eloss
++ei
 *--- omega in radians/m
         omega = twopi * (ten6p * freq) / clight
 *--- phirf and alag_err in radians
@@ -62583,7 +63355,10 @@ c------------------------
 
 *---- Change to the centroid energy value.
 *     (NOTE: phase is referenced to the crest, NOT the zero crossing!)
-        denergy = vrf * cos(phirf) - eloss ! gev
++if desy
+*     (NOTE2: vrf & eloss propto fract => sum_over_splits gives full denergy !)
++ei
+        denergy = vrf * cos(phirf) - eloss ! GeV
 
 *---- Kick.
         ek(1) = zero
@@ -62594,6 +63369,64 @@ c------------------------
         ek(6) = ((vrf + volt_err) * cos(phirf + alag_err)
      +        - eloss - denergy) / (ener1 + denergy) / (one + deltas)
 
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         fact = one
+        else
++ei
+         fact = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = el * fact
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         fact = zero
+        else
+         fact = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = fact / el
+        re(4,3) = re(2,1)
++el
 *---- First-order terms (for fully relativistic beams!).
         call m66one(re)
         re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
@@ -62608,16 +63441,25 @@ c------------------------
         endif
         re(1,2) = el * fact
         re(3,4) = el * fact
-
++ei
++ei
 *---- First-order R56 term from TMDRF (with change betas -> beta and
 *     gammas -> gamma)
         re(5,6) = el / (betas * gammas) ** 2
 
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
 *---- Add thin quads to represent focusing at structure entrance and
++ei
 *     exit.
         if (dodefl) then
           call m66one(rw)
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
           rw(2,1) = -denergy / el / two / en0
++ei
           rw(4,3) = rw(2,1)
           call m66mpy(re, rw, re)
           call m66one(rw)
@@ -62629,7 +63471,11 @@ c------------------------
 *---- Second-order terms.
         if (fsec) then
           call uzero(te, 1, 216*mwflt)
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
           te(6,5,5) = - omega**2 * vrf * cos(phirf) / two
++ei
      +              / (ener1 + denergy) / (one + deltas)
 
 *---- Second-order terms from TMDRF.
@@ -62658,7 +63504,7 @@ c------------------------
         if (ftrk) then
           state = sympl
           sympl = .false.
-          call tmtrak(ek, re, te, orbit, orbit)
+          call tmtrak(ek, re, te, orbt, orbt)
           sympl = state
         endif
 
@@ -62689,6 +63535,9 @@ c------------------------
 * Input:                                                               *
 *   FSEC      (logical) If true, return second order terms.            *
 *   FTRK      (logical) If true, track orbit.                          *
++if desy
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
 * Input/output:                                                        *
 *   ORBIT(6)  (real)    Closed orbit.                                  *
 * Output:                                                              *
@@ -62790,7 +63639,11 @@ c------------------------
       endif
 
 *---- Set initial map to identity.
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
       call uzero(dq(ikl+1), 1, 6*mwflt)
++ei
       call m66one(dq(irl+1))
       call uzero(dq(itl+1), 1, 216*mwflt)
 
@@ -62829,7 +63682,11 @@ c------------------------
         lcelm = lq(llump-2)
         call ucopy(q(lcelm+melen), elump, mwflt)
         elump = elump + el
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
         call ucopy(elump, q(lcelm+melen), mwflt)
++ei
 
 *---- Advance to next component of lump.
       go to 110
@@ -62880,7 +63737,11 @@ c------------------------
       implicit none
 *----------------------------------------------------------------------*
 * Purpose:                                                             *
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
 *   TRANSPORT map for a complete element.                              *
++ei
 *   Optionally, follow orbit.                                          *
 * Input:                                                               *
 *   FSEC      (logical) If true, return second order terms.            *
@@ -63034,11 +63895,19 @@ c------------------------
 *---- General bend (dipole, quadrupole, and skew quadrupole).
   260 continue
         call tmbend(fsec, ftrk, orbit, fmap, el, ek, re, te)
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
       go to 500
++ei
 
 *---- LCAV cavity.
   270 continue
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
         call tmlcav(fsec, ftrk, orbit, fmap, el, ek, re, te)
++ei
       go to 500
 *---- Reserved.
   280 continue
@@ -71731,7 +72600,11 @@ c------------------------
 +ca message
 +ca beam
 +ca maptrn
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
 +ca optic0
++ei
 +ca status
 
       character*(mcnam) linnam
@@ -72110,7 +72983,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       integer           icfrm(maxcpl)
       data funcol
      +  / 'DELTAP', 'S',
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
      +    'BETX',   'ALFX',   'MUX',    'BETY',   'ALFY',   'MUY',
++ei
      +    'X',      'PX',     'Y',      'PY',
      +    'DX',     'DPX',    'DY',     'DPY',
      +    'WX',     'PHIX',   'DMUX',   'WY',     'PHIY',   'DMUY',
@@ -72145,7 +73022,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
             rmat(1,2) = 0
             rmat(2,1) = 0
             rmat(2,2) = 0
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
           endif
++ei
           call dmopt2(-1, 0, 0, deltas)
 +ei
           call tbset(ltwfun, ipos, 3, ltwbuf)
@@ -72208,7 +73089,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           endif
 
 *---- Load one complete table line.
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
         else if (iflag .eq. 3) then
++ei
           call tbset(ltwfun, ipos, 1, ltwbuf)
           if (double) then
             call ucopy(q(ltwbuf+1), deltas, mwflt)
@@ -72366,11 +73251,19 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       disp(6) = one
 
 *---- Tor/MDW: scale by square root of the determinant of the
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
 *     longitudinal 2x2 part of the R-matrix
++ei
       detl = re(5,5)*re(6,6) - re(5,6)*re(6,5)
       f = one / sqrt(detl)
       call m66scl(f, re, fre)
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
       call m66scl(f, rep, frep)
++ei
 
 *---- Track horizontal functions including energy scaling.
       if (stabx) then
@@ -73874,6 +74767,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *   PHIY      (real)    Vertical chromatic phase.               (21)   *
 *   DMUY      (real)    Chromatic derivative of vert. phase.    (22)   *
 *   DDX       (real)    Second-order horizontal dispersion.     (23)   *
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
 *   DDPX      (real)    Second-order dispersion for hor. mom.   (24)   *
 *   DDY       (real)    Second-order vertical dispersion.       (25)   *
 *   DDPY      (real)    Second-order dispersion for vert. mom.  (26)   *
@@ -73923,9 +74820,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ca twdata
 +ca twlink
 +ca datatype
++if desy
+      parameter         (maxcol = 71)
++el
       integer           maxtws, maxnam, maxdel
       parameter         (maxtws=27, maxnam=4, maxdel=25)
-
++ei
       integer ibeta,ibetx,ibety,idata,idelta,idisk,ileng,iline,jdelta,
      +mdelta,mflag,mline,mname,mtape
       double precision dval, zero, ener_st
@@ -73940,6 +74840,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
      +                   mdelta = mline  + 1)
 
       logical           anylcav
++if desy
+      double precision energy
++ei
 
 *==== PHASE 1: Check data.
 *---- Check main beam line.
@@ -73968,6 +74871,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       call utgnam(lccmd, mname, mname + maxnam - 1, twsnam)
       funnam = twsnam(1)
       sumnam = twsnam(2)
++if desy
+      equivalence (energy, table(71))
++ei
       betnam = twsnam(3)
       seqnm = twsnam(4)
       betflg = betnam .ne. ' '
@@ -73990,6 +74896,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
         else if (linflg) then
           call aafail('TWISS', 1,
      +    'Conflicting options BETA0 and LINE have been specified.')
++if desy
+      data madnam(71) / 'ENERGY' /
++ei
         endif
       endif
 
@@ -74061,6 +74970,15 @@ C    +       10X,'T566(approx) =',1PG18.6/)
             stabx = .false.
             staby = .false.
 *            if (ltwfun .ne. 0) call mzdrop(0, ltwfun, '.')
++if desy
+*---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+               if (kflag .eq. 3) then
+                  call tmdrf(.true.,.false.,fract,orbit,fmap,
+     +                 el,ek,re,te)
+               endif
+               go to 500
+*----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
++ei
 *            if (ltwsum .ne. 0) call mzdrop(0, ltwsum, '.')
             goto 80
           endif
@@ -74069,7 +74987,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
         call uzero(qx, 1, 19*mwflt)
         disp0(5) = 0.0
         disp0(6) = 1.0
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
         deltas = dval(idelta)
++ei
         call enfreq(deltas)
 
         if (anylcav()) then
@@ -74261,6 +75183,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
         call aasetp('QY',   qy)
         call aasetp('QS',   qs)
         call aasetp('QX''', xix)
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
         call aasetp('QY''', xiy)
         call aasetp('ALFX', alfx0)
         call aasetp('ALFY', alfy0)
@@ -74292,6 +75218,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 * Important common data:                                               *
 *             /MAPELM/  Element transfer map.                          *
 *             /MAPTRN/  One turn transfer map.                         *
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
 *             /OPTIC0/  Initial values.                                *
 *             /OPTIC1/  Current values.                                *
 *   LCELM     /REFER/   Current element bank.                          *
@@ -74310,6 +75240,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       integer icode,ienum,iflag,iform,iocc,ipos,jbit,jbyt
       double precision el,fract,half,twopi,utwopi,zero
       logical           cent, list
++if desy
+      parameter         (maxcol = 71)
++el
 +ca memdum
 +ca bankhead
 +ca markbits
@@ -74330,27 +75263,39 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ca status
 +ca stflag
 +ca twlink
-
++ei
 +ca pi
       parameter         (twopi = 2.0 * pi, utwopi = 1.0 / twopi)
       parameter         (zero  = 0.0d0, half = 0.5d0)
       logical           fmap, fprt
       character*(mcnam) elmnam, eltab(4), extab(4)
-
++if desy
+*---- Energy
+            energy = ener1
++ei
 *---- Retrieve beam line description.
++if desy
+      parameter         (maxcol = 71)
++el
       call utbeam(lcseq, irg1, irg2, symm, nsup, linnam, rngnam)
-
++ei
 *---- Initial values for lattice functions.
       betx = betx0
       alfx = alfx0
       amux = amux0
       bety = bety0
++if desy
+      double precision energy
++ei
       alfy = alfy0
       amuy = amuy0
       call ucopy(orbit0, orbit, 6*mwflt)
       call ucopy(disp0, disp, 6*mwflt)
       suml = zero
 
++if desy
+      double precision energy
++ei
 *---- Initial values for chromatic functions.
       wx   = wx0
       phix = phix0
@@ -74367,10 +75312,20 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       cplxy = .false.
       cplxt = .false.
       do 90 ipos = irg1, irg2
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
         call utelem(lcseq, ipos, iflag, elmnam, iocc, ienum)
 +if doom
++if desy
+      equivalence (energy, table(71))
++ei
         currocct = iocc
         currname = elmnam
++ei
++if desy
+      equivalence (energy, table(71))
 +ei
         fprt = jbit(iflag,moptc) .ne. 0
         icode = jbyt(iflag,1,mcode)
@@ -74391,6 +75346,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *---- Names for SPLIT.
           call utgnam(lcelm, 1, 1, eltab(4))
           extab(1) = '~'
++if desy
+      data madnam(71) / 'ENERGY' /
++ei
++if desy
+      data madnam(71) / 'ENERGY' /
++ei
           extab(2) = 'SPLIT'
           extab(3) = elmnam
           extab(4) = '~'
@@ -74416,11 +75377,14 @@ C    +       10X,'T566(approx) =',1PG18.6/)
             endif
           endif
 
++if desy
+      parameter         (maxcol = 71)
++el
 *---- Output for CENTRE option.
           if (fprt .and. cent) then
             call twopsv(2, 3, eltab, half)
           endif
-
++ei
 *---- Output for SPLIT fractions in second half of element.
    20     if (lcspl .ne. 0) then
             call ucopy(q(lcspl+mwnam+3), fract, mwflt)
@@ -74435,6 +75399,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           if (fmap) then
             suml = suml + el
             call twbttk(.true., .true.)
++if desy
+      double precision energy
++ei
           endif
 
 *---- Misalignment at exit.
@@ -74456,6 +75423,28 @@ C    +       10X,'T566(approx) =',1PG18.6/)
             call twopsv(2, 1, eltab, zero)
           endif
           if (lcali .ne. 0) then
++if desy
+*---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+               if (kflag .eq. 3) then
+                  call tmdrf(.true.,.false.,fract,orbit,fmap,
+     +                 el,ek,re,te)
+               endif
+               go to 500
+*----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
++ei
++if desy
+*---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+               if (kflag .eq. 3) then
+                  call tmdrf(.true.,.false.,fract,orbit,fmap,
+     +                 el,ek,re,te)
+               endif
+               go to 500
+*----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
++ei
++ei
             call tmali1(ipos, .true., orbit, orbit, re, te)
             call twbttk(.true., .false.)
           endif
@@ -74463,9 +75452,20 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *==== Exit of line.
         else
           if (lcali .ne. 0) then
++if desy
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
+      equivalence (energy, table(71))
++ei
++ei
             call tmali2(ipos, .true., orbit, orbit, re, te)
             call twbttk(.true., .false.)
           endif
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
           if (fprt) then
             eltab(1) = elmnam
             eltab(2) = 'LINE'
@@ -74480,11 +75480,18 @@ C    +       10X,'T566(approx) =',1PG18.6/)
    90 continue
 
 *---- Compute summary data.
++if desy
++ca optic1
++ca option
++ei
       call twsumm(symm, nsup)
 +if doom
       call dmopt3(0)
 +ei
       iform = 3
++if desy
+      data madnam(71) / 'ENERGY' /
++ei
       if (double) iform = mreal
       call tbpdsc(ltwopt, 'DELTA',  iform, 0, deltas, ' ')
       call tbpdsc(ltwopt, 'CIRCUM', mreal, 0, circ,   ' ')
@@ -74496,6 +75503,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
         call tbpdsc(ltwopt, 'ALFA',   iform, 0, alfa,   ' ')
         call tbpdsc(ltwopt, 'GAMTR',  iform, 0, gamtr,  ' ')
       endif
+
++if desy
+      double precision zero, ener_st
+      parameter (zero = 0.d0)
+      logical           anylcav
++ei
 
 *---- Warn if machine is coupled.
       if (cplxy) then
@@ -74529,10 +75542,18 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *                       1: No extrapolation, no element data.          *
 *                       2: No extrapolation, but element data.         *
 *                       3: Extrapolation and element data.             *
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
 *   CTAB(*)   (char)    For IFLAG = 1: Columns selected.               *
 *                       For IFLAG = 2: Character info to be output.    *
 *   FRACT     (real)    Fraction of element for interpolation.         *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
 * Modified: 10-SEP-1999, M. Woodley (SLAC)                             *
 *   Use the determinant of the longitudinal 2x2 part of the R-matrix   *
 *   instead of R(6,6) for the energy scaling.                          *
@@ -74552,15 +75573,35 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       integer i,idata,iflag,ileng,ipos,isp,j,jbias,jform,jtab,k,kflag,
      +ktab,ltemp,maxcol,mnorm,mskew,mtwrow,nb,nc,nd,ne,nr,ns,ntab
       double precision ampl,angl,aux,auxp,ax1,ax2,ay1,ay2,bx1,bx2,by1,
++if desy
+*---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+               if (kflag .eq. 3) then
+                  call tmdrf(.true.,.false.,fract,orbit,fmap,
+     +                 el,ek,re,te)
+               endif
+               go to 500
+*----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
++ei
      +by2,corr,ddpx,ddpy,ddx,ddy,delt,dh,dl,dmxx,dmyy,dpx,dpy,dx,dy,e1,
      +e2,efld,ek,el,elag,elrd,ferror,fint,fract,freq,h,h1,h2,harm,hgap,
      +hkik,one,phxx,phyy,proxim,pxco,pyco,radl,re,rep,rw,sk0l,sk1,sk1l,
      +sk2,sk2l,sk3,sk3l,sk4l,sk5l,sk6l,sk7l,sk8l,sk9l,sks,sksl,spos,
      +ss0l,ss1l,ss2l,ss3l,ss4l,ss5l,ss6l,ss7l,ss8l,ss9l,t,t2,ta,table,
++if desy
+      if (anylcav()) then
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
      +tb,te,temp,tg,tilt,tw,utwopi,vkik,volt,wxx,wyy,x,xalf,xbet,xco,
      +xkick,xmu,y,yalf,ybet,yco,ykick,ymu,zero,two
       character*(mcnam) ctab(*)
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
 +ca memdum
++ei
 +ca bankhead
 +ca cmdgroup
 +ca elmgroup
@@ -74577,12 +75618,22 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ca twlink
 +ca physicpm
       double precision detl, f, fintx
++if desy
+        if (anylcav()) call enget
++ei
 
++if desy
+      parameter         (maxcol = 71)
++el
 +ca pi
       parameter         (utwopi = 1.0d0 / (2.0d0 * pi))
       parameter         (nd = 20 * mwflt, mtwrow = 500)
       parameter         (zero = 0.0d0, one = 1.0d0, two = 2.d0)
       parameter         (maxcol = 70)
++ei
++if desy
+      en0 = ener_st
++ei
 
       logical           fmap
       dimension         ek(6), re(6,6), rep(6,6), rw(6,6), temp(6)
@@ -74598,6 +75649,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       integer bvpos
       parameter         (bvpos = 24)
       logical bvflag
++if desy
+      double precision energy
++ei
       equivalence
      +    (xbet, table( 5)), (xalf, table( 6)), (xmu,  table( 7)),
      +    (ybet, table( 8)), (yalf, table( 9)), (ymu,  table(10)),
@@ -74626,6 +75680,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
      +    (ss3l, table(64)), (ss4l, table(65)), (ss5l, table(66)),
      +    (ss6l, table(67)), (ss7l, table(68)), (ss8l, table(69)),
      +    (ss9l, table(70))
++if desy
+      equivalence (energy, table(71))
++ei
 
       data (madnam(i), i = 1, 30)
      +    / 'NAME',    'KEYWORD', 'CLASS',   'TYPE',
@@ -74648,6 +75705,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
      +      'K5L',     'K6L',     'K7L',     'K8L',     'K9L',
      +      'KS0L',    'KS1L',    'KS2L',    'KS3L',    'KS4L',
      +      'KS5L',    'KS6L',    'KS7L',    'KS8L',    'KS9L' /
++if desy
+      data madnam(71) / 'ENERGY' /
++ei
 
       proxim(x, y) = (x * utwopi) + anint((y - x) * utwopi)
 
@@ -74673,7 +75733,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
             endif
           endif
    10   continue
-
++if desy
+*---- Energy
+            energy = ener1
++ei
 *---- Create the table.
         ns = ndelta
         nr = mtwrow
@@ -74688,7 +75751,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *==== Save one line.
       else if (ltwopt .ne. 0) then
         if (iflag .eq. 2) then
-
++if desy
+*---- Energy
+            energy = ener1
++ei
 *---- Set up unit map and clear table.
           dl = 0.0
           call uzero(ek, 1, 6*mwflt)
@@ -74719,6 +75785,15 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 
 *---- Drift, Monitor, Collimator, Beam instrument.
   110       continue
++if desy
+*---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+               if (kflag .eq. 3) then
+                  call tmdrf(.true.,.false.,fract,orbit,fmap,
+     +                 el,ek,re,te)
+               endif
+               go to 500
+*----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
++ei
 
 *---- LCAV cavity.
   270       continue
@@ -74727,7 +75802,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
               call ucopy(q(lcelm+melagc), elag, mwflt)
               harm = iq(lcelm+mehrmc)
               if (kflag .eq. 3) then
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
                 call tmdrf(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++ei
               endif
             go to 500
   280       continue
@@ -74803,7 +75882,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
                 sk2 = sk2l / el
                 sk3 = sk3l / el
                 sks = sksl / el
-
++if desy
+*---- Energy
+            energy = ener1
++ei
                 corr = (h + h) * hgap * fint
 *---- Tor: warn user that TWOPSV and TWOPGO do not handle FINTX
 *     correctly.
@@ -74844,6 +75926,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
               sk2l = elkfact(6) * (sk2*el + ferror(1,2))
 
               if (kflag .eq. 3) then
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
                 call tmsext(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
               endif
             go to 500
@@ -74858,10 +75944,18 @@ C    +       10X,'T566(approx) =',1PG18.6/)
                 call tmoct(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
               endif
             go to 500
++if desy
++ca optic1
++ca option
++ei
 
 *---- Multipole.
   180       continue
               idata = meklm
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
               call utglog(lcelm, bvpos, bvpos, bvflag)
               call ucopy(q(lcelm+idata), ampl, mwflt)
               idata = idata + mcsiz
@@ -74874,8 +75968,18 @@ C    +       10X,'T566(approx) =',1PG18.6/)
                 table(mskew) = beambv * table(mskew)
               endif
               do i = 1, 9
++if desy
+      double precision zero, ener_st
+      parameter (zero = 0.d0)
+      logical           anylcav
++ei
+
                 call ucopy(q(lcelm+idata), ampl, mwflt)
                 idata = idata + mcsiz
++if desy
++ca optic1
++ca option
++ei
                 call ucopy(q(lcelm+idata), angl, mwflt)
                 idata = idata + mcsiz
                 angl = real(i+1) * angl
@@ -74896,6 +76000,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 
 *---- Solenoid.
   190       continue
++if desy
+      double precision zero, ener_st
+      parameter (zero = 0.d0)
+      logical           anylcav
++ei
+
               call ucopy(q(lcelm+mekss), sks, mwflt)
               sksl = sks * el
               if (kflag .eq. 3) then
@@ -74910,7 +76020,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
               call ucopy(q(lcelm+melagc), elag, mwflt)
               harm = iq(lcelm+mehrmc)
               if (kflag .eq. 3) then
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
                 call tmdrf(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++ei
               endif
             go to 500
 
@@ -74937,6 +76051,13 @@ C    +       10X,'T566(approx) =',1PG18.6/)
   400       continue
   410       continue
             el = 0.0
++if desy
+      if (anylcav()) then
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
             go to 500
 
 *---- Corrector.
@@ -74961,6 +76082,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 
 *---- Correction from C.O. correction algorithm.
               if (lccom .ne. 0) then
++if desy
+        if (anylcav()) call enget
++ei
                 call ucopy(q(lccom+1), xcm, 2*mwflt)
               else
                 xcm = 0.0
@@ -74969,6 +76093,17 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 
 *---- Store sum of original setting and correction.
               hkik = xcm + xkick + ferror(1,0)
++if desy
+      if (anylcav()) then
++if desy
+      en0 = ener_st
++ei
+
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
               vkik = ycm + ykick + ferror(2,0)
 *--- HG000915 use bv flag to possibly invert angle
               if (bvflag) then
@@ -74991,10 +76126,24 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           else
             call ucopy(orbit, temp, 6*mwflt)
           endif
-
++if desy
+*---- Energy
++if desy
+        if (anylcav()) call enget
++ei
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
+            energy = ener1
++ei
 *---- Longitudinal position and energy error.
           spos = suml + fract * el
           delt = orbit(6)
+
++if desy
+      en0 = ener_st
++ei
 
 *---- Dispersion.
           do 530 i = 1, 6
@@ -75004,6 +76153,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
               t = 0.0
               do 510 j = 1, 6
                 t = t + te(i,j,k) * disp(j)
++if desy
++ca optic1
++ca option
++ei
   510         continue
               aux(i) = aux(i) + re(i,k) * disp(k)
               auxp(i) = auxp(i) + t * disp(k) + re(i,k) * ddisp(k)
@@ -75024,6 +76177,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           if (stabx) then
             tb = fre(1,1)*betx - fre(1,2)*alfx
             ta = fre(2,1)*betx - fre(2,2)*alfx
++if desy
+      double precision zero, ener_st
+      parameter (zero = 0.d0)
+      logical           anylcav
++ei
+
             t2 = tb**2 + fre(1,2)**2
             tg = fre(1,1)*alfx - fre(1,2)*(one + alfx**2) / betx
 
@@ -75101,6 +76260,13 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           yco  = 1000.0 * temp(3)
           pyco = 1000.0 * temp(4)
 
++if desy
+      if (anylcav()) then
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
 *---- Increase table size, if so required.
           ipos = ipos + 1
           if (ipos .gt. iq(ltwopt+mtbrow)) then
@@ -75125,6 +76291,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
   610     continue
 +if doom
           call dmopt2(ntab, itab, iform, table)
++if desy
+        if (anylcav()) call enget
++ei
 +ei
 *==== Close table.
         else if (iflag .eq. 4) then
@@ -75134,6 +76303,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ei
         endif
       endif
+
++if desy
+      en0 = ener_st
++ei
 
       end
 +dk twoptc
@@ -75181,6 +76354,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *   DELTAP    (real)    Momentum error (single value).          (33)   *
 *   COLUMNS(50) (name)  Selected table column names.            (34)   *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
 * Modified: 28-DEC-1998, T. Raubenheimer (SLAC)                        *
 *   Add ENERGY attribute; change MAXTWS=26 to MAXTWS=27                *
 *----------------------------------------------------------------------*
@@ -75195,6 +76372,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ca beam
 +ca maptrn
 +ca optic0
++if desy
++ca optic1
++ca option
++ei
 +ca refer
 +ca status
 +ca twdata
@@ -75214,6 +76395,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       parameter         (mcent  = maxtws + 1, mline  = maxtws + 2,
      +                   mbeta  = maxtws + 3, mfile  = maxtws + 5,
      +                   mdelta = maxtws + 6, mcols  = maxtws + 7)
+
++if desy
+      double precision zero, ener_st
+      parameter (zero = 0.d0)
+      logical           anylcav
++ei
 
 *==== PHASE 1: Check data.
 *---- Check main beam line.
@@ -75292,6 +76479,13 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *---- Set up RF system.
       call enfix
       call enfreq(deltap)
++if desy
+      if (anylcav()) then
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
 
 *==== PHASE 3: Perform computation for all momentum errors requested.
       if (error) go to 9999
@@ -75316,6 +76510,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           call twfill(ltwbet)
         endif
         call tmscnd(lcseq)
++if desy
+        if (anylcav()) call enget
++ei
         call tmderi(tt, disp0, rtp)
 
 *---- Initial values from periodic solution.
@@ -75325,6 +76522,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
         call twbtin(lcseq, .true., eflag)
         if (eflag) go to 90
       endif
+
++if desy
+      en0 = ener_st
++ei
 
 *---- Update initial values from command attributes.
       call twfill(lccmd)
@@ -75423,6 +76624,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *   IPOS      (integer) Position where BETA0 bank is linked.           *
 *   FSEC      (logical) If true, store also chromatic functions.       *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
 * Modified: 28-DEC-1998, T. Raubenheimer (SLAC)                        *
 *   Added energy to BETA0 bank; added warning if chromatic functions   *
 *   are not set                                                        *
@@ -75689,6 +76894,13 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *---- Set up RF system.
       call enfix
       call enfreq(deltap)
++if desy
+      if (anylcav()) then
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
 
 *---- Initial values from periodic solution.
       call tmturn(lcseq, deltas, eflag)
