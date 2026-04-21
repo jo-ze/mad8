@@ -16,6 +16,9 @@
 * fallout from making these changes to the dict-file.
 *
 *-------------------------------------------------------------------------------
+* 21-APR-2026, J. Zemella (DESY)
+*   nvers = '8.51/21'
+*   in order to be downwards compatible the tmundu has been adapted
 * 20-APR-2026, J. Zemella (DESY)
 *   nvers = '8.51/20'
 *   Add QUADRUPOLEXY element (tmquadxy transfer matrix)
@@ -69729,12 +69732,13 @@ c------------------------
 
 *---- Fetch data from pool, to be filled in, also set FMAP.
       call ucopy(q(lcelm+melen), el, mwflt)
-      call ucopy(q(lcelm+melen+mcsiz), kx, mwflt)
-      call ucopy(q(lcelm+melen+2*mcsiz), ky, mwflt)
-      call ucopy(q(lcelm+melen+3*mcsiz), lamU, mwflt)
-      call ucopy(q(lcelm+melen+4*mcsiz), nPeriod,1  )
-      call ucopy(q(lcelm+melen+5*mcsiz), nPole,1 )
-      !call ucopy(q(lcelm+melen+6*mcsiz), tilt,mwflt )
+      call ucopy(q(lcelm+melen+mcsiz), kU, mwflt)
+      call ucopy(q(lcelm+melen+2*mcsiz), kx, mwflt)
+      call ucopy(q(lcelm+melen+3*mcsiz), ky, mwflt)
+      call ucopy(q(lcelm+melen+4*mcsiz), lamU, mwflt)
+      call ucopy(q(lcelm+melen+5*mcsiz), nPeriod,1  )
+      call ucopy(q(lcelm+melen+6*mcsiz), nPole,1 )
+      call ucopy(q(lcelm+melen+7*mcsiz), tilt,mwflt )
 *      write(*,*) 'LENGTH: ', el, melen
 *      write(*,*) 'Kx: ', kx
 *      write(*,*) 'Ky: ', ky
@@ -69760,15 +69764,14 @@ c------------------------
  
 *---- Transfer matrix, to be filled in.
       if ( lamU .gt. 0.0 ) then
-   
-        !kx=kU*sin(tilt)
-        !ky=kU*cos(tilt)
+        if ( kU .gt. 0.0 ) then
+          kx=kU*sin(tilt)
+          ky=kU*cos(tilt)
+        endif 
+
 
         ukx= 2*pi**2 * kx**2 / ( lamU**2 * gammas**2)
         uky= 2*pi**2 * ky**2 / ( lamU**2 * gammas**2)
-
-        !ukx=kx
-        !uky=ky
 
         ukx=ukx/(1.0+deltas)
         uphix=el*sqrt(ukx)

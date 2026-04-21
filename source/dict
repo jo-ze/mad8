@@ -380,11 +380,13 @@ imonitor  :   keyword, pr=5, sp=32, &
 wiggler   :   keyword, pr=5, sp=33, &
               type     = (n(1), ='WIGGLER'), &
               l        = (r(1), =0.0),&
+              k        = (r(1), =0.0),&
               kx       = (r(1), =0.0),&
               ky       = (r(1), =0.0),&
               lperiod  = (r(1), =0.0),&
               nperiods = (i(1), =0),&
-              npoles   = (i(1), =0) 
+              npoles   = (i(1), =0),& 
+              tilt     = (r(1), =0) 
 
 quadrupolexy: keyword, pr=5, sp=34, &
               type     = (n(1), ='QUADRUPOLEXY'), &
