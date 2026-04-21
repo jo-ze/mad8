@@ -68028,15 +68028,15 @@ c------------------------
       re(5,6) = dl/(betas*gammas)**2
       ek(5) = dl*dtbyds
 
-      write(*,*) 'cx'  , re(1,1) 
-      write(*,*) 'sx'  , re(1,2)
-      write(*,*) 'cpx' , re(2,1) 
-      write(*,*) 'spx' , re(2,2)
+*      write(*,*) 'cx'  , re(1,1) 
+*      write(*,*) 'sx'  , re(1,2)
+*      write(*,*) 'cpx' , re(2,1) 
+*      write(*,*) 'spx' , re(2,2)
 
-      write(*,*) 'cy'  , re(3,3)
-      write(*,*) 'sy'  , re(3,4)
-      write(*,*) 'spy' , re(4,4)
-      write(*,*) 'cpy' , re(4,3)
+*      write(*,*) 'cy'  , re(3,3)
+*      write(*,*) 'sy'  , re(3,4)
+*      write(*,*) 'spy' , re(4,4)
+*      write(*,*) 'cpy' , re(4,3)
 
 
 
@@ -69781,9 +69781,9 @@ c------------------------
         uky= 1.0
         uphiy=0.0
       endif
-      write(*,*) kx,ky,lamU, gammas
-      write(*,*) 'horizontal: kx, ukx, uphix: ' , kx, ukx, uphix
-      write(*,*) 'vertical:   ky, uky, uphiy: ' , ky, uky, uphiy
+*      write(*,*) kx,ky,lamU, gammas
+*      write(*,*) 'horizontal: kx, ukx, uphix: ' , kx, ukx, uphix
+*      write(*,*) 'vertical:   ky, uky, uphiy: ' , ky, uky, uphiy
 
       
 

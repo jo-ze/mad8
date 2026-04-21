@@ -8,8 +8,14 @@
   CC     = gcc
   CFLAGS = -g -ansi -Wall -D_SWAP_ -D_LINUX_ -D__LINUX__
 
-  CERN = /usr/lib/x86_64-linux-gnu
-  LIBS = $(CERN)/libmathlib.a $(CERN)/libpacklib.a $(CERN)/libkernlib.a -lX11
+#  CERN = /usr/lib/x86_64-linux-gnu
+#  LIBS = $(CERN)/libmathlib.a $(CERN)/libpacklib.a $(CERN)/libkernlib.a -lX11
+  CERN = /home/johann/Software/cernlib/cernlib-2023.10.31.0/build
+  LIBS = $(CERN)/mathlib/libmathlib.a \
+         $(CERN)/packlib/libpacklib.a \
+         $(CERN)/kernlib/libkernlib.a \
+         -lX11
+
 
   S   = source
   OBJ = objects
