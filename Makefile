@@ -1,6 +1,7 @@
 # Makefile fuer MAD8 DESY Edition
 # Aufruf aus lmad8s/: make
 # Ergebnis:           lmad8s/mad8s
+#                     lmad8s/dict   (Kopie fuer Laufzeit)
 
   FCOMP  = gfortran
   FCOPTS = -std=legacy -no-pie -fno-f2c -fno-automatic -O1
@@ -11,47 +12,89 @@
   LIBS = $(CERN)/libmathlib.a $(CERN)/libpacklib.a $(CERN)/libkernlib.a -lX11
 
   S   = source
-  AST = $(S)/astuce
+  OBJ = objects
+  AST = $(OBJ)/astuce
+
+  PATCHES = patches
 
 # ---------------------------------------------------------------------------
 
-all: mad8s
+all: dict mad8s
 
-$(AST): $(S)/astuce.f
+# Objekt-Verzeichnis anlegen
+$(OBJ):
+	mkdir -p $(OBJ)
+
+# ---------------------------------------------------------------------------
+# Patches
+# ---------------------------------------------------------------------------
+
+patch-16: $(S)/mad8.ss
+	patch -p0 $(S)/mad8.ss < $(PATCHES)/mad8.ss_mad8.51.16wd_.patch
+	@echo "==> Patch 8.51/16 (Decking) angewendet"
+
+patch-17: $(S)/mad8.ss
+	patch -p1 $(S)/mad8.ss < $(PATCHES)/mad8.ss_mad8.51.17mv_fixed.patch
+	@echo "==> Patch 8.51/17 (Vogt) angewendet aber den hunk fail entfernt in dem orig patch"
+
+patch-18:
+	patch -p1 source/mad8.ss < $(PATCHES)/patch_18_lcorr/mad8.ss_mad8.51.18.patch
+	patch -p1 source/dict    < $(PATCHES)/patch_18_lcorr/dict_mad8.51.18.patch
+	@echo "==> 8.51/18: Zemella - LCORRECT angewendet"
+
+
+# ---------------------------------------------------------------------------
+# ASTUCE Praeprozessor
+# ---------------------------------------------------------------------------
+
+$(AST): $(S)/astuce.f | $(OBJ)
 	$(FCOMP) $(FCOPTS) -o $(AST) $(S)/astuce.f
 
-$(S)/gxx11.f: $(S)/gxx11.ss $(AST)
-	$(AST) -s $(S)/gxx11.ss -f $(S)/gxx11.f -d fortran
+# ---------------------------------------------------------------------------
+# X11 Grafik
+# ---------------------------------------------------------------------------
 
-$(S)/gxx11.o: $(S)/gxx11.f
-	$(FCOMP) -c $(FCOPTS) -o $(S)/gxx11.o $(S)/gxx11.f
+$(OBJ)/gxx11.f: $(S)/gxx11.ss $(AST)
+	$(AST) -s $(S)/gxx11.ss -f $(OBJ)/gxx11.f -d fortran
 
-$(S)/gxx11c.c: $(S)/gxx11.ss $(AST)
-	$(AST) -s $(S)/gxx11.ss -f $(S)/gxx11c.c -d c
+$(OBJ)/gxx11.o: $(OBJ)/gxx11.f
+	$(FCOMP) -c $(FCOPTS) -o $(OBJ)/gxx11.o $(OBJ)/gxx11.f
 
-$(S)/gxx11c.o: $(S)/gxx11c.c
-	$(CC) $(CFLAGS) -c -o $(S)/gxx11c.o $(S)/gxx11c.c
+$(OBJ)/gxx11c.c: $(S)/gxx11.ss $(AST)
+	$(AST) -s $(S)/gxx11.ss -f $(OBJ)/gxx11c.c -d c
 
-$(S)/mad.standard.f: $(S)/mad8.ss $(AST)
-	$(AST) -s $(S)/mad8.ss -f $(S)/mad.standard.f -d unix,standard,slac,desy
+$(OBJ)/gxx11c.o: $(OBJ)/gxx11c.c
+	$(CC) $(CFLAGS) -c -o $(OBJ)/gxx11c.o $(OBJ)/gxx11c.c
 
-$(S)/mad.standard.o: $(S)/mad.standard.f
-	$(FCOMP) $(FCOPTS) -c -o $(S)/mad.standard.o $(S)/mad.standard.f
+# ---------------------------------------------------------------------------
+# MAD8 Hauptprogramm
+# ---------------------------------------------------------------------------
 
-mad8s: $(S)/mad.standard.o $(S)/gxx11.o $(S)/gxx11c.o $(S)/dict
+$(OBJ)/mad.standard.f: $(S)/mad8.ss $(AST)
+	$(AST) -s $(S)/mad8.ss -f $(OBJ)/mad.standard.f -d unix,standard,slac,desy
+
+$(OBJ)/mad.standard.o: $(OBJ)/mad.standard.f
+	$(FCOMP) $(FCOPTS) -c -o $(OBJ)/mad.standard.o $(OBJ)/mad.standard.f
+
+mad8s: $(OBJ)/mad.standard.o $(OBJ)/gxx11.o $(OBJ)/gxx11c.o
 	$(FCOMP) $(FCOPTS) -o mad8s \
-		$(S)/mad.standard.o \
-		$(S)/gxx11.o \
-		$(S)/gxx11c.o \
+		$(OBJ)/mad.standard.o \
+		$(OBJ)/gxx11.o \
+		$(OBJ)/gxx11c.o \
 		$(LIBS)
 	@echo ""
 	@echo "==> Build erfolgreich: mad8s"
 
 # ---------------------------------------------------------------------------
+# dict ins root kopieren (MAD8 sucht es im aktuellen Verzeichnis)
+# ---------------------------------------------------------------------------
+
+dict: $(S)/dict
+	cp $(S)/dict dict
+	@echo "==> dict ins root kopiert"
+
+# ---------------------------------------------------------------------------
 
 clean:
-	rm -f $(AST)
-	rm -f $(S)/gxx11.f $(S)/gxx11.o
-	rm -f $(S)/gxx11c.c $(S)/gxx11c.o
-	rm -f $(S)/mad.standard.f $(S)/mad.standard.o
-	rm -f mad8s
+	rm -rf $(OBJ)
+	rm -f mad8s dict

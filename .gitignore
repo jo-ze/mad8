@@ -1,0 +1,9 @@
+objects/
+dict
+mad8s
+build.log
+source/mad.standard.f
+source/gxx11.f
+*.orig
+*.rej
+*.swp
