@@ -16,6 +16,20 @@
 * fallout from making these changes to the dict-file.
 *
 *-------------------------------------------------------------------------------
+* 26-NOV-2020, J. Zemella (DESY)
+*   new nvers = 8.51/18''
+*   Add new module lcorrect for linac orbit correction containing all function 
+*    from correct modue
+*   Add new transfer matrix element WIGGLER 
+* 03-APR-2008, M. Vogt (DESY)
+*   Modified OPTICS command (twopsv,twoptc) to use LACAV properly;
+*   Modifed tmlcav routine;
+*   Set nvers = '8.51/17' to indicate DESY modified version
+*   Astuce needs ``desy'' option to activate changes !
+* 15-FEB-2007, W. Decking (DESY)
+*   Implemented exact Rosenzweig-Serrafin Matrix to be consistent with
+*   elegant at low energies
+*   Set nvers = '8.51/16' to indicate DESY modified version
 * 03-NOV-2006, M. Woodley (SLAC)
 *    Set nvers = '8.51/15s' to indicate SLAC modified version
 * 02-NOV-2006, M. Woodley (SLAC)
@@ -2362,7 +2376,7 @@
      +              metltg = mee2g  + mcsiz, meksg  = metltg + mcsiz,
      +              meh1g  = meksg  + mcsiz, meh2g  = meh1g  + mcsiz,
      +              megapg = meh2g  + mcsiz, meintg = megapg + mcsiz)
-*     lcavity.
+*     LCAVITY.
       parameter    (mee0l  = melen  + mcsiz, medel  = mee0l  + mcsiz,
      +              mephil = medel  + mcsiz, mefrql = mephil + mcsiz,
      +              melosl = mefrql + mcsiz, mevoll = melosl + mcsiz,
@@ -3420,7 +3434,7 @@
 +cd prcgroup
       integer mpcor,mpedi,mpelm,mpenv,mperr,mpfil,mphar,mpkey,mplie,
      +mplin,mpmat,mppar,mpplt,mppol,mpsrv,mpstr,mpsub,mpsur,mptrk,
-     +mptws,mpdoom
+     +mptws,mpdoom,mploc
 
 *---- Standard process codes.
       parameter         (mpkey =  1, mppar =  2, mpstr =  3, mpelm =  5,
@@ -3429,7 +3443,7 @@
       parameter         (mpsrv = 11, mpfil = 12, mpenv = 13, mpplt = 14,
      +                   mpsur = 15, mptws = 16, mpmat = 17, mptrk = 18,
      +                   mphar = 19, mperr = 20, mpcor = 21, mplie = 22,
-     +                   mpedi = 23, mppol = 24, mpdoom = 25)
+     +                   mpedi = 23, mppol = 24, mpdoom = 25,mploc = 26)
 +if comment
 *     MPKEY             Keyword definition.
 *     MPPAR             Parameter definition.
@@ -3450,6 +3464,7 @@
 *     MPLIE             Lie algebraic commands.
 *     MPEDI             Sequence editor commands.
 *     MPPOL             Polarization commands.
+*     MPLOC             Linac orbit correction commands: jzemella, 2020-11-24: add lcorrect module into mad8 source
 +ei
 +cd quest
       integer iquest
@@ -4153,8 +4168,13 @@
 
 *--- set version
 *mdw  nvers = '8.51/15'
+*wd   nvers = '8.51/15s'
+*mv   nvers = '8.51/16'
++if desy
+      nvers = '8.51/18'
++el
       nvers = '8.51/15s'
-
++ei
 *---- Initialize ZEBRA system and I/O system.
       iloglv = - 2
       call mzebra(iloglv)
@@ -5287,6 +5307,13 @@
 
 *---- IPR = MPPOL, Polarization commands.
       else if (ipr .eq. mppol) then
+ 
+* jzemella, 2020-11-24: BEGIN add lcorrect module into mad8 source
+*---- IPR = MPLOC, LINAC Correction section.
+      else if (ipr .eq. mploc) then
+        call lomain(ipr, isp)
+* jzemella, 2020-11-24: END add lcorrect module into mad8 source
+ 
         call spmain(ipr, isp)
 +if doom
 *---- IPR = MPDOOM, doom commands.
@@ -13903,6 +13930,4246 @@
 
  9999 end
 +dk cozzzz
+* jzemella, 2020-11-24: BEGIN add lcorrect module into mad8 source
+* some comments: 
+*     -distored orbit calculated by linac orbit correction routines 
+*      leads to a different solution than running mad with appling the 
+*      kick directly, but only when a energy gain in the linac is 
+*      applied. => have to include cavity focussing right!!
+*
+*     -need to set zeros in influence matrix for bpms before steerer 
++dk loaaaa
++dk locorr
+      subroutine locorr
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Complete closed orbit correction by MICADO algorithm.              *
+*   Optionally also corrects dispersion.                               *
+* CORRECT command:                                                     *
+*   ERROR     (real)    Closed orbit quality desired.                  *
+*   NCORR     (integer) Number of correctors allowed.                  *
+*   NITER     (integer) Number of iterations allowed.                  *
+*   C1LIST    (name)    Corrector list desired before correction.      *
+*   C2LIST    (name)    Corrector list desired after correction.       *
+*   M1LIST    (name)    Monitor list desired before correction.        *
+*   M2LIST    (name)    Monitor list desired after correction.         *
+*----------------------------------------------------------------------*
+*             same as cocorr but                                       *
+*                     cotble -> lotble                                 *
+*                     tmturn -> tmfrst                                 *
+*----------------------------------------------------------------------*
++ca aparam
++ca codata
++ca colink
++ca refer
++ca status
++ca zunit
++ca thrcom
+* added jzemella 2014-04-28
++ca coesti
++ca optic0      
++ca optic1
++ca twlink
+* end jzemella
+      integer i,ilc1,ilc2,ilm1,ilm2,jiter,jpl,jplmax,jplmin,niter,nkick,
+     +nlist,nok
+      double precision adltol,drms,rrms,zero
+ 
+      parameter         (nlist = 3, zero = 0.0d0)
+ 
+      character*(mcnam) dlist(nlist), clist(4), cplane
+      character*1       plane(2)
+      dimension         drms(2), rrms(2)
+      integer           ilist(2)
+      logical           ok
+      dimension adltol(6)
+ 
+      data dlist        / 'NONE', 'USED', 'ALL' /
+      data plane        / 'x', 'y' /
+ 
+      data adltol / 1.d-3, 1.d-5, 1.d-3, 1.d-5, 1.d0, 1.d-1 /
+ 
+* change jzemella 2014-05-06
+       character*(mcnam) calcmode
+
+*---- set flag for calls from COCORR
+      adcofl = .true.
+*---- Check main beam line.
+      call lnchck('LCORRECT', error)
+      if (error) go to 800
+ 
+*---- Extract data.
+      qual = 1.0d-6
+      call utgflt(lccmd, 1, 1, qual)
+ 
+      ilist(1) = 0
+      ilist(2) = 1
+      call utgint(lccmd, 2, 3, ilist)
+      nkick = ilist(1)
+      niter = ilist(2)
+ 
+      clist(1) = ' '
+      clist(2) = ' '
+      clist(3) = ' '
+      clist(4) = ' '
+      call utgnam(lccmd, 4, 7, clist)
+      call utlook(clist(1), dlist, nlist, ilc1)
+      call utlook(clist(2), dlist, nlist, ilc2)
+      call utlook(clist(3), dlist, nlist, ilm1)
+      call utlook(clist(4), dlist, nlist, ilm2)
+ 
+      weight(1) = 0.0
+      weight(2) = 0.0
+      call utgflt(lccmd, 8, 9, weight)
+ 
+      cplane = ' '
+      call utgnam(lccmd, 10, 10, cplane)
+      jplmin = 1
+      jplmax = 2
+      if (cplane .eq. 'X') then
+        jplmax = 1
+      else if (cplane .eq. 'Y') then
+        jplmin = 2
+      endif
+
+* change jzemella 2014-05-06
+      calcmode = 'MICADO'
+      call utgnam(lccmd, 8, 8, calcmode)
+
+*---- Threader count and tolerances
+      nditer = 10000
+      ndccnt = 0
+      adthfl = .false.
+      adwofl = .false.
+      do 10 i = 1,6
+   10 adtol(i) = adltol(i)
+      call utgflt(lccmd, 11, 16, adtol)
+      call utglog(lccmd, 17, 17, adthfl)
+      call utglog(lccmd, 18, 18, adwofl)
+      call utgint(lccmd, 19, 19, nditer)
+*---- Set up corrector and monitor table.
+*     change jzemella 2014-04-28
+      call lotble(error)
+*      call cotble(error)
+      if (error) go to 800
+ 
+*---- Find closed orbit.
+*     change jzemella 2014-04-28
+*      call twfill(ltwbet)
+      call ucopy(betx0,betx, 36*mwflt)
+      write (*,*) 'Initital twiss (set by TWISS command)' 
+      write (*,*) 'BETX=',betx,' m;  ALFX=',alfx
+      write (*,*) 'BETY=',bety,' m;  ALFY=',alfy
+      write (iqlog, 940) orbit
+  940 format(' '/'Initial Orbit (x,px,y,py,t,pt):'/1x,6f12.6/)
+
+*      call ucopy(coest, orbit0, 6*mwflt) 
+      call tmfrst(lcseq, error)
+*      call tmturn(lcseq, zero, error)
+      if (error) go to 800
+ 
+*---- Fill in monitor readings and dispersion.
+      call lofill
+      if (error) go to 800
+ 
+*---- Suppress calculation, if no iterations wanted.
+      if (niter .le. 0) then
+        call lopkik(max(ilc1, ilc2), '(no correction made)')
+        call lopdis(max(ilm1, ilm2), '(no correction made)', rrms, drms)
+ 
+*---- Print corrector and monitor tables before correction.
+      else
+        call lopkik(ilc1, '(before correction)')
+        call lopdis(ilm1, '(before correction)', rrms, drms)
+ 
+*---- Iteration loop for non-linear problem.
+        do 100 jiter = 1, niter
+          nok = 0
+          do 90 jpl = jplmin, jplmax
+            if (weight(jpl) .eq. zero) then
+              write (iqlog, 910) jiter, plane(jpl)
+*     change jzemella 2014-04-28
+*              call lolorb(nkick, jpl, ok)
+*              call colorb(nkick, jpl, ok)
+            else
+              write (iqlog, 920) jiter, plane(jpl), weight(jpl)
+*     change jzemella 2014-04-28
+              call loldis(nkick, jpl, ok)
+*              call coldis(nkick, jpl, ok)
+            endif
+            if (ok) nok = nok + jpl
+   90     continue
+          if (nok .eq. 3) go to 200
+ 
+*---- Find new closed orbit and monitor readings.
+*     change jzemella 2014-04-28
+*           call twfill(ltwbet)
+*           call ucopy(coest, orbit0, 6*mwflt) 
+           call tmfrst(lcseq, error)
+*          call tmturn(lcseq, zero, error)
+          if (error) go to 800
+ 
+*---- Fill in monitor readings and dispersion.
+          call lofill
+          if (error) go to 800
+  100   continue
+ 
+*---- Print corrector and monitor tables after correction.
+  200   continue
+        call lopkik(ilc2, '(after correction)')
+        call lopdis(ilm2, '(after correction)', rrms, drms)
+        write (iqlog, 930) niter, rrms, drms
+      endif
+      error = .false.
+  800 continue
+*---- reset flag for calls from COCORR
+      adcofl = .false.
+ 
+  910 format(' '/t11,'Beginning orbit iteration ',i4,' for plane ',a1,
+     +       '.')
+  920 format(' '/t11,'Beginning orbit and dispersion iteration ',i3,
+     +       ' for plane ',a1,','/
+     +       t11,'Weight for dispersion = ',f12.6)
+  930 format(t11,'Remaining r.m.s. values after iteration ',i4,':'/
+     +       t11,'Orbit:     ',t31,'<x> =  ',e16.6,' mm,',
+     +       t71,'<y> =  ',e16.6,' mm.'/
+     +       t11,'Dispersion:',t31,'<Dx> = ',e16.6,' m,',
+     +       t71,'<Dy> = ',e16.6,' m.'/' ')
+ 
+      end
++dk lofill
+      subroutine lofill
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Fill in orbit and dispersion for monitor positions.                *
+*   Assumes closed orbit to be known beforehand.                       *
+* Important common data:                                               *
+*             /MAPELM/  Element transfer map.                          *
+*             /MAPTRN/  One turn transfer map.                         *
+*             /OPTIC0/  Initial values.                                *
+*             /OPTIC1/  Current values.                                *
+*   LCELM     /REFER/   Current element bank.                          *
+*   LCALI     /REFER/   Current misalignment pointer.                  *
+*   LCFLD     /REFER/   Current field error pointer.                   *
+*   LCSEQ     /REFER/   Current beam line sequence bank.               *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca bankhead
++ca cmdgroup
++ca elmgroup
++ca seqflag
++ca beam
++ca codata
++ca mapelm
++ca maptrn
++ca coesti
++ca optic0
++ca optic1
++ca range
++ca refer
++ca status
+      integer icode,ienum,iflag,iocc,ipos,isp,jbyt
+      double precision el,fact,ten
+ 
+      parameter         (ten = 10.0d0)
+ 
+      logical           fmap
+      character*(mcnam) elmnam
+
+* add jzemella
+      logical           anylcav,eflag
+      double precision f,detl,two,one,zero,aux,auxp,temp,rep,ener_st,
+     +reff
+      dimension         aux(6),auxp(6),rep(6,6),reff(6,6)
+      integer           i,j,k
+      two=2.0d00
+      one=1.0d00
+      zero=0.0d00
+
+      call m66one(reff)
+
+      call enfix
+      call enget
+
+      if (anylcav()) then
+        ener1 = ener0
+        if (ener1 .eq. zero) ener1 = en0
+      endif
+
+
+      do 10 i=1,6
+        disp(i)=0.0
+*       disp(i)=disp0(i)
+   10 continue
+      disp(6)=1.0d00
+      ener1=en0
+      ener_st=en0
+ 
+*---- Initial orbit and dispersion.
+      if (lcseq .eq. 0) go to 9999
+      call ucopy(orbit0, orbit, 6*mwflt)
+*      call tmderi(tt, disp0, rtp)
+* change jzemella 2014-04-28
+*      call twdisp(rt, disp0, disp)
+*      call twdisp(rt, rt(1,6), disp)
+*      disp(5) = 0.0
+*      disp(6) = 1.0
+      if (error) go to 9999
+      suml = 0.0
+ 
+*---- Loop through element sequence.
+      call utbeam(lcseq, irg1, irg2, symm, nsup, linnam, rngnam)
+      do 90 ipos = irg1, irg2
+        call utelem(lcseq, ipos, iflag, elmnam, iocc, ienum)
+        icode = jbyt(iflag,1,mcode)
+ 
+*---- Physical element.
+        if (icode .eq. 1) then
+ 
+*---- Misalignent at entrance.
+          if (lcali .ne. 0) then
+            call tmali1(ipos, .false., orbit, orbit, re, te)
+            call m66byv(re, disp, disp)
+          endif
+ 
+*---- Fill in values at beam position monitors.
+          isp = iq(lcelm+mbsp)
+
+*          if ( isp .eq. 27 ) then
+*              write(*,*) elmnam, ener1,en0,ener_st
+*          endif
+
+          if (isp .ge. 17  .and. isp .le. 19) then
+            call ucopy(q(lcelm+melen), el, mwflt)
+            if (lccom .ne. 0) then
+ 
+*---- Read errors.
+              if (lcali .ne. 0) then
+                call ucopy(q(lcali+6*mwflt+1), xcm, 4*mwflt)
+              else
+                xcm = 0.0
+                ycm = 0.0
+                dxcm = 0.0
+                dycm = 0.0
+              endif
+
+*---- Actual position w.r.t. monitor centre plus read error.
+*     Suppress if monitor reads only one plane.
+              fact = (el / 2.0) * (1.0 - orbit(6) / betas)
+              if (isp .le. 18) then
+                xcm = orbit(1) + fact * orbit(2) + xcm
+                dxcm = disp(1) + fact * disp(2) + dxcm
+              else
+                xcm = 0.0
+                dxcm = 0.0
+              endif
+              if (isp .ge. 18) then
+                ycm = orbit(3) + fact * orbit(4) + ycm
+                dycm = disp(3) + fact * disp(4) + dycm
+              else
+                ycm = 0.0
+                dycm = 0.0
+              endif
+              call ucopy(xcm, q(lccom+1), 4*mwflt)
+            endif
+          endif
+ 
+*---- Transfer through element.
+*          call tmmap(.true., .true., orbit, fmap, el, ek, re, te)
+
+*---- jzemella: scale by square root of the determinant of the
+*     longitudinal 2x2 part of the R-matrix (TOR/MDW)
+*          detl = re(5,5)*re(6,6) - re(5,6)*re(6,5)
+*          f = one / sqrt(detl)
+*          call m66scl(f, re, re)
+*          if (fmap) call m66byv(re, disp, disp)
+    
+*---- Misalignment at exit.
+*          if (lcali .ne. 0) then
+*            call tmali2(ipos, .false., orbit, orbit, re, te)
+*            call m66byv(re, disp, disp)
+*          endif
+ 
+*---- Entrance of line.
+*        else if (icode .eq. 2) then
+*          if (lcali .ne. 0) then
+*            call tmali1(ipos, .false., orbit, orbit, re, te)
+*            call m66byv(re, disp, disp)
+*          endif
+ 
+*---- Exit of line.
+*        else
+*          if (lcali .ne. 0) then
+*            call tmali2(ipos, .false., orbit, orbit, re, te)
+*            call m66byv(re, disp, disp)
+*          endif
+
+
+          if (lcali .ne. 0) then
+            call tmali1(ipos, .false., orbit, orbit, re, te)
+            call m66mpy(re, reff, reff)
+            call twbttk(.true., .false.)
+          endif
+          call tmmap(.true., .true., orbit, fmap, el, ek, re, te)
+          if (fmap) then
+            call m66mpy(re, reff, reff)
+            call twbttk(.true., .true.)
+          endif
+          if (lcali .ne. 0) then
+            call tmali2(ipos, .false., orbit, orbit, re, te)
+            call m66mpy(re, reff, reff)
+            call twbttk(.true., .false.)
+          endif
+
+        endif
+   90 continue
+ 9999 end
++dk lofkik
+      subroutine lofkik(ipos, istat, ncount, eflag)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Activate or deactivate orbit corrector.                            *
+* Input:                                                               *
+*   IPOS      (integer) Bias of position within bank.                  *
+*   ISTAT     (integer) Flag to activate/deactivate.                   *
+* Input/output:                                                        *
+*   NCOUNT(2) (integer) Count monitors affected.                       *
+* Output:                                                              *
+*   EFLAG     (logical) Error flag.                                    *
+*----------------------------------------------------------------------*
++ca aparam
+      integer ipos,isp,istat
+      integer           ncount(2)
+      logical           eflag
++ca memdum
++ca bankhead
++ca seqgroup
++ca refer
+
+      eflag = .false.
+      lscom = lq(lcseq-mscom)
+      lsdir = lq(lcseq-msdir)
+
+      !write (*,*) ipos
+
+      if (ipos .gt. 0  .and.  ipos .le. iq(lsdir-1)) then
+        lccom = lq(lscom-ipos)
+        if (lccom .ne. 0) then
+          lcelm = lq(ldbnk(3)-iq(lsdir+ipos))
+          isp = iq(lcelm+mbsp)
+          if (isp .eq. 14  .or.  isp .eq. 15) then
+            call sbit(istat, iq(lccom), 5)
+            ncount(1) = ncount(1) + 1
+          endif
+          if (isp .eq. 15  .or.  isp .eq. 16) then
+            call sbit(istat, iq(lccom), 6)
+            ncount(2) = ncount(2) + 1
+          endif
+        endif
+      endif
+ 
+      end
++dk lofmon
+      subroutine lofmon(ipos, istat, ncount, eflag)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Activate or deactivate monitor.                                    *
+* Input:                                                               *
+*   IPOS      (integer) Bias of position within bank.                  *
+*   ISTAT     (integer) Flag to activate/deactivate.                   *
+* Input/output:                                                        *
+*   NCOUNT(2) (integer) Count monitors affected.                       *
+* Output:                                                              *
+*   EFLAG     (logical) Error flag.                                    *
+*----------------------------------------------------------------------*
++ca aparam
+      integer ipos,isp,istat
+      integer           ncount(2)
+      logical           eflag
++ca memdum
++ca bankhead
++ca seqgroup
++ca refer
+
+      eflag = .false.
+      lscom = lq(lcseq-mscom)
+      lsdir = lq(lcseq-msdir)
+      if (ipos .gt. 0  .and.  ipos .le. iq(lsdir-1)) then
+        lccom = lq(lscom-ipos)
+        if (lccom .ne. 0) then
+          lcelm = lq(ldbnk(3)-iq(lsdir+ipos))
+          isp = iq(lcelm+mbsp)
+          if (isp .eq. 17  .or.  isp .eq. 18) then
+            call sbit(istat, iq(lccom), 3)
+            call sbit(istat, iq(lccom), 5)
+            ncount(1) = ncount(1) + 1
+          endif
+          if (isp .eq. 18  .or.  isp .eq. 19) then
+            call sbit(istat, iq(lccom), 4)
+            call sbit(istat, iq(lccom), 6)
+            ncount(2) = ncount(2) + 1
+          endif
+        endif
+      endif
+ 
+      end
++dk logdis
+      subroutine logdis(jpl, read, disp, beta, amu,  nm)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Extract monitor reading and optical functions for one plane.       *
+* Input:                                                               *
+*   JPL       (integer) Plane desired.                                 *
+* Output:                                                              *
+*   READ(*)   (real)    Array of readings.                             *
+*   DISP(*)   (real)    Array of dispersion values.                    *
+*   BETA(*)   (real)    Array of beta functions.                       *
+*   AMU(*)    (real)    Array of phases.                               *
+*   NM        (integer) Number of active monitors found.               *
+*----------------------------------------------------------------------*
++ca aparam
+      integer jbit,jpl,nm
+      double precision amu,beta,disp,read
+      dimension         read(*), disp(*), beta(*), amu(*)
++ca memdum
++ca seqgroup
++ca codata
++ca refer
+
+      nm = 0
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        if (jbit(iq(lccom),jpl+4) .ne. 0) then
+          call ucopy(q(lccom+1), xcm, iq(lccom-1))
+          nm = nm + 1
+          if (jpl .eq. 1) then
+            read(nm) = xcm
+            disp(nm) = dxcm
+            beta(nm) = betxcm
+            amu(nm)  = amuxcm
+          else
+            read(nm) = ycm
+            disp(nm) = dycm
+            beta(nm) = betycm
+            amu(nm)  = amuycm
+          endif
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+      end
++dk logkik
+      subroutine logkik(jpl, set, beta, amu, nc)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Extract corrector settings and lattice functions for one plane.    *
+* Input:                                                               *
+*   JPL       (integer) Plane desired.                                 *
+* Output:                                                              *
+*   SET(*)    (real)    Array of settings.                             *
+*   BETA(*)   (real)    Array of beta functions.                       *
+*   AMU(*)    (real)    Array of phases.                               *
+*   NC        (integer) Number of actice correctors found.             *
+*----------------------------------------------------------------------*
++ca aparam
+      integer jbit,jpl,nc
+* jzemella 2020-11-20: remove enerc
+      double precision amu,beta,set
+      dimension         set(*), beta(*), amu(*)
++ca memdum
++ca seqgroup
++ca codata
++ca refer
+
+      nc = 0
+      lccom = lq(lcseq-mscor)
+   10 if (lccom .ne. 0) then
+        if (jbit(iq(lccom),jpl+4) .ne. 0) then
+          call ucopy(q(lccom+1), xcm, iq(lccom-1))
+          nc = nc + 1
+          if (jpl .eq. 1) then
+            set(nc) = xcm
+            beta(nc) = betxcm
+            amu(nc) = amuxcm
+          else
+            set(nc) = ycm
+            beta(nc) = betycm
+            amu(nc) = amuycm
+          endif
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+      end
++dk logmon
+      subroutine logmon(jpl, read, beta, amu, nm)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Extract monitor reading and optical functions for one plane.       *
+* Input:                                                               *
+*   JPL       (integer) Plane desired.                                 *
+* Output:                                                              *
+*   READ(*)   (real)    Array of readings.                             *
+*   BETA(*)   (real)    Array of beta functions.                       *
+*   AMU(*)    (real)    Array of phases.                               *
+*   NM        (integer) Number of active monitors found.               *
+*----------------------------------------------------------------------*
++ca aparam
+      integer jbit,jpl,nm
+      double precision amu,beta,read
+      dimension         read(*), beta(*), amu(*)
++ca memdum
++ca seqgroup
++ca codata
++ca refer
+
+      nm = 0
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        if (jbit(iq(lccom),jpl+2) .ne. 0) then
+          call ucopy(q(lccom+1), xcm, iq(lccom-1))
+          nm = nm + 1
+          if (jpl .eq. 1) then
+            read(nm) = xcm
+            beta(nm) = betxcm
+            amu(nm) = amuxcm
+          else
+            read(nm) = ycm
+            beta(nm) = betycm
+            amu(nm) = amuycm
+          endif
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+      end
++dk logues
+      subroutine logues
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Set initial guess for closed orbit search, COGUESS command.        *
+* Attriutes:                                                           *
+*   X         (real)                                                   *
+*   PX        (real)                                                   *
+*   Y         (real)                                                   *
+*   PY        (real)                                                   *
+*   T         (real)                                                   *
+*   PT        (real)                                                   *
+*----------------------------------------------------------------------*
++ca aparam
++ca coesti
++ca option
++ca refer
++ca zunit
+
+      call utgflt(lccmd, 1, 7, coest)
+      call utglog(lccmd, 8, 8, optflg(20))
+      write (iqlog, 910) coest, cotol, optflg(20)
+ 
+  910 format(' '/' New initials for orbit:'/1x,6f12.6/
+     +       ' New tolerance: ',1x,e16.6, '  automatic =', l2/' ')
+ 
+      end
++dk loldis
+      subroutine loldis(nkick, jpl, calcmode,tol, wMCS, ok)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Perform least squares correction on closed orbit for one plane.    *
+* Input:                                                               *
+*   NKICK     (integer) Number of kickers to be used at most (0 = all).*
+*   JPL       (integer) Number of plane; 1: x, 2: y.                   *
+*   calmode   (char array ) key for switching between micado and svd   *
+*   tol       (double)  svd cut of threshhold                          *
+*   wMCS      (double)  weight to minimize corrector strength          *
+* Output:                                                              *
+*   OK        (logical) Success flag.                                  *
+*----------------------------------------------------------------------*
+* change jzemella 2014-04-28                                           *
+*                 same as coldis but                                   *
+*                                                                      *
+*                                                                      *
+*----------------------------------------------------------------------*
++ca aparam
+      integer ia,ib,ibc,ibm,imc,imm,ip,ir,isave,iter,iw1,iw2,ix,jm,jpl,
+     +nc,ncd,nkick,nm,nmd
+      double precision drms,rms,rrms
+      logical           ok
++ca memdum
++ca seqgroup
++ca codata
++ca refer
++ca wstack
++ca zunit
+ 
+      logical           symm
+ 
+* change jzemella 2014-05-06
+       character*(mcnam) calcmode
+       double precision tol,wMCS 
+       integer jc
+       integer iw,iv,flagCS
+
+*---- If no correctors or no monitors for this plane, skip.
+      ncd = ncor(jpl)
+      nmd = nmon(jpl)
+      ok = .false.
+      if (ncd * nmd .eq. 0) then
+        ok = .true.
+ 
+*---- Allocate working space.
+      else
+        isave = iwork
+        ia    = isave + 1
+        if ( calcmode .eq. 'MICADO'  ) then 
+          ib    = ia  + 2 * nmd * ncd
+          ibm   = ib  + 2 * nmd
+          flagCS = 0
+        elseif ( calcmode .eq. 'SVDCORR' ) then
+          ib    = ia  + 2 * nmd * ncd + ncd * ncd
+          ibm   = ib  + 2 * nmd + ncd
+          flagCS = 1
+        endif
+        imm   = ibm + 2 * nmd
+        ix    = imm + nmd
+        ibc   = ix  + ncd
+        imc   = ibc + ncd
+        ip    = imc + ncd
+* add: jzemella
+        iw    = ip  + ncd 
+        iv    = iw  + ncd * ncd 
+        iwork = iv  + ncd - 1
+*        iwork = ip  + ncd - 1
+        ir    = ibm
+        iw1   = ibc
+        iw2   = imc
+        if (iwork .gt. nwork) then
+          call mzwork(0, dq(1), dq(iwork+1), 2)
+          nwork = iwork
+        endif
+
+*        write (*,*) isave, iwork,memlen
+
+*---- Get monitor readings.
+        symm = iq(lcseq+msym) .ne. 0
+        call logdis(jpl, dq(ib), dq(ib+nmd), dq(ibm), dq(imm), nm)
+ 
+*---- Errors before correction.
+        drms = 0.0
+        rrms = 0.0
+        do 10 jm = 1, nm
+          drms = drms + dq(ib+nmd+jm-1)**2
+          rrms = rrms + dq(ib+jm-1)**2
+*          write (88,'(i4,2(1x,e15.6))') jm, dq(ib+jm-1),dq(ib+nm+jm-1)
+          dq(ib+jm-1) = dq(ib+jm-1) * (1-weight(jpl))
+          dq(ib+nmd+jm-1) = dq(ib+nmd+jm-1) * weight(jpl)
+   10   continue
+
+*---- setup part for minimize corrector strength 
+        do 11 jm = 1, nc
+          dq(ib+2*nmd+jm-1) = 0.0
+   11   continue
+
+        rms  = sqrt((((1-weight(jpl))**2)*rrms+drms*weight(jpl)**2)
+     +             /float(max(nm,1)))
+        drms = sqrt(drms/float(max(nm,1)))
+        rrms = sqrt(rrms/float(max(nm,1)))
+        write (iqlog, 910) drms, rrms*1000.0
+ 
+*---- Check need for correction.
+        if (rms .le. qual) then
+          write (iqlog, 920)
+          ok = .true.
+ 
+*---- Get corrector settings.
+        else
+          call logkik(jpl, dq(ix), dq(ibc), dq(imc), nc)
+ 
+*---- Set up influence matrix.
+          call lomdis(symm, jpl, dq(ia), nmd, ncd,
+     +                                   calcmode, wMCS, flagCS)
+
+*       do 40 jc=1,nc
+*       do 40 jm=1,nm
+*         write (88,900) jm,jc, dq(ia+(jc-1)*2*nmd+jm-1),
+*     +                         dq(ia+(2*jc-1)*nmd+jm-1)
+*         write (88,'(i4,2(1x,e15.6))') jm, dq(ib+jm-1), dq(ib+nmd+jm-1)
+*  40   continue
+  900  format(i4,1x,i4,1x, e15.6, 1x, e15.6)
+
+*---- Solve for this plane.
+          iter = nkick
+* change jzemella 2014-05-02
+* --- using svd from num recepies
+          if (calcmode .eq. 'SVDCORR') then
+          call svdcor(dq(ia),dq(iw),dq(iv),
+     +                dq(ib),2*nmd+ncd,ncd,tol,dq(ix),dq(ir))
+* -- micado
+         elseif (calcmode .eq. 'MICADO') then
+          call htlsq(dq(ia), dq(ib), 2*nmd, ncd, qual, iter,
+     +      dq(ix), dq(ip), dq(ir), dq(iw1), dq(iw2))
+         endif
+ 
+*---- Modify correctors.
+*          do 20 jm = 1, nc
+*              write (*,'(e15.6)') dq(ix+jm-1)
+*   20     continue
+          call loskik(jpl, dq(ix))
+
+*---- Expected remaining r.m.s. error.
+          drms = 0.0
+          rrms = 0.0
+          do 30 jm = 1, nm
+            drms = drms + dq(ir+nmd+jm-1)**2
+            rrms = rrms + dq(ir+jm-1)**2
+   30     continue
+          drms = sqrt(drms/float(max(nm,1))) / weight(jpl)
+          rrms = sqrt(rrms/float(max(nm,1))) /(1-weight(jpl))
+          write (iqlog, 930) drms, rrms * 1000.0
+        endif
+ 
+*---- Release working space.
+        iwork = isave
+      endif
+  910 format(t45,'dispersion',t68,'orbit'/
+     +       t11,'R.m.s. errors before correction:',t41,f12.6,' m',
+     +       t61,f12.6,' mm')
+  920 format(t11,'No correction made.'/' ')
+  930 format(t11,'Expected r.m.s. errors after:',t41,f12.6,' m',
+     +       t61,f12.6,' mm'/' ')
+ 
+      end
++dk lolorb
+      subroutine lolorb(nkick, jpl, calcmode,tol,wMCS, ok)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Perform least squares correction on closed orbit.                  *
+* Input:                                                               *
+*   NKICK     (integer) Number of kickers to be used at most (0 = all).*
+*   JPL       (integer) Number of the plane; 1: x, 2: y.               *
+*   CALCMODE  (*char)   Flag for different modes of calculation        *
+*   tol       (double)  svd cut of threshhold                          *
+*   wMCS      (double)  weight to minimize corrector strength          *
+* Output:                                                              *
+*   OK        (logical) Success flag.                                  *
+*----------------------------------------------------------------------*
++ca aparam
+* jzemella 2020-11-24: add jn
+      integer ia,ib,ibc,ibm,imc,imm,ip,ir,isave,iter,iw1,iw2,ix,jm,jpl,
+     +nc,ncd,nkick,nm,nmd,jn
+      double precision rrms
+      logical           ok
++ca memdum
++ca seqgroup
++ca codata
++ca refer
++ca wstack
++ca zunit
+
+      logical           symm
+
+* change jzemella 2014-05-06
+       character*(mcnam) calcmode
+       double precision tol,wMCS
+       integer jc 
+       integer iw,iv,flagmCS
+
+*---- If no correctors or no monitors for this plane, skip.
+      ncd = ncor(jpl)
+      nmd = nmon(jpl)
+      ok = .false.
+      if (ncd * nmd .eq. 0) then
+        ok = .true.
+ 
+*---- Allocate working space.
+      else
+        isave = iwork
+        ia    = isave + 1
+        if ( calcmode .eq. 'MICADO'  ) then 
+          ib    = ia  + nmd * ncd
+          ibm   = ib  + nmd
+          flagmCS=0 
+        elseif ( calcmode .eq. 'SVDCORR' ) then
+          ib    = ia  + nmd * ncd + ncd * ncd 
+          ibm   = ib  + nmd + ncd
+          flagmCS=1
+        endif
+        imm   = ibm + nmd
+        ix    = imm + nmd
+        ibc   = ix  + ncd
+        imc   = ibc + ncd
+        ip    = imc + ncd
+* add: jzemella
+        iw    = ip  + ncd 
+        iv    = iw  + ncd * ncd 
+        iwork = iv  + ncd - 1
+*        iwork = ip  + ncd - 1
+        ir    = ibm
+        iw1   = ibc
+        iw2   = imc
+        if (iwork .gt. nwork) then
+          call mzwork(0, dq(1), dq(iwork+1), 2)
+          nwork = iwork
+        endif
+ 
+*---- Get monitor readings.
+        symm = iq(lcseq+msym) .ne. 0
+        call logmon(jpl, dq(ib), dq(ibm), dq(imm), nm)
+
+*---- Errors before correction.
+        rrms = 0.0
+        do 10 jm = 1, nm
+          rrms = rrms + dq(ib+jm-1)**2
+   10   continue
+        rrms = sqrt(rrms/float(max(nm,1)))
+        write (iqlog, 910) rrms * 1000.0
+ 
+*---- Check need for correction.
+        if (rrms .le. qual) then
+          write (iqlog, 920)
+          ok = .true.
+ 
+*---- Get corrector settings.
+        else
+          call logkik(jpl, dq(ix), dq(ibc), dq(imc), nc)
+
+*---- setup part for minimize corrector strength 
+        do 11 jm = 1, nc
+          dq(ib+nmd+jm-1) = 0.0
+   11   continue
+
+
+
+*---- Set up influence matrix.
+         call lomorb(symm, jpl, dq(ia), nmd, ncd,calcmode,wMCS, flagmCS)
+
+*       do 40 jc=1,nc
+       do 40 jm=1,nm
+*          write (88,900) jm, jc, dq(ia+(jc-1)*nm+jm-1)
+           write (88,'(i4,2(1x,e15.6))') jm, dq(ib+jm-1)
+  40   continue
+*  900  format(i4,i4,1x, e15.6)
+
+*---- Solve for this plane.
+          iter = nkick
+* change jzemella 2014-05-02
+* --- using svd from num recepies
+          if (calcmode .eq. 'SVDCORR') then
+          call svdcor(dq(ia),dq(iw),dq(iv),
+     +                dq(ib),nmd+ncd,ncd,tol,dq(ix),dq(ir))
+* -- micado
+         elseif (calcmode .eq. 'MICADO') then
+C
+          call htlsq(dq(ia), dq(ib), nmd, ncd, qual, iter,
+     +      dq(ix), dq(ip), dq(ir), dq(iw1), dq(iw2))
+         endif
+*---- Modify correctors.
+          call loskik(jpl, dq(ix))
+ 
+*---- Expected remaining r.m.s. error.
+          rrms = 0.0
+          do 30 jm = 1, nm
+            rrms = rrms + dq(ir+jm-1)**2
+   30     continue
+          rrms = sqrt(rrms/float(max(nm,1)))
+          write (iqlog, 930) calcmode, rrms * 1000.0
+        endif
+ 
+*---- Release working space.
+        iwork = isave
+      endif
+ 
+  910 format(t11,'R.m.s. orbit errors before correction:',
+     +       t61,f12.6,' mm')
+  920 format(t11,'No correction made.'/' ')
+* chnage jzemella 2014-05-07
+  930 format(t11,'Expected r.m.s. orbit error after ', a ,':',
+     +       t61,f12.6,' mm'/' ')
+*  930 format(t11,'Expected r.m.s. orbit error after MICADO:',
+*     +       t61,f12.6,' mm'/' ')
+ 
+      end
++dk lomain
+      subroutine lomain(ipr, isp)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Control routine for orbit corrections.                             *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca colink
++ca stflag
++ca wstack
+      integer icoflg,ipr,isp
+ 
+      data icoflg       / 0 /
+ 
+*---- Initialize working space pointers for use by COLORB and COLDIS.
+      iwork = 0
+      nwork = 0
+ 
+*---- Initialize link area.
+      if (icoflg .eq. 0) then
+        call mzlink(0, '/COLINK/', lcotab, lcotab, lcoelm)
+        icoflg = 1
+      endif
+ 
+*---- User-defined code.
+      if (isp .lt. 1  .or.  isp .gt. 20) then
+        call usercm(ipr, isp)
+ 
+*---- LCORRECT --- Complete L.O. Correction including dispersion.
+      else if (isp .eq. 1) then
+        call locorr
+ 
+*---- LGETORBIT --- Read monitor readings on a TFS file.
+      else if (isp .eq. 2) then
+        call lormon
+ 
+*---- LPUTORBIT --- Write monitor readings on a TFS file.
+      else if (isp .eq. 3) then
+        call lowmon
+ 
+*---- LGETKICK --- Read corrector settings on a TFS file.
+      else if (isp .eq. 4) then
+        call lorkik
+ 
+*---- LPUTKICK --- Write corrector settings on a TFS file.
+      else if (isp .eq. 5) then
+        call lowkik
+ 
+*---- LMICADO --- Perform one MICADO step.
+      else if (isp .eq. 6) then
+        call lomica
+ 
+*---- LGETDISP --- Read dispersion readings on a TFS file.
+      else if (isp .eq. 7) then
+        call lordis
+ 
+*---- LPUTDISP --- Write dispersion readings on a TFS file.
+      else if (isp .eq. 8) then
+        call lowdis
+ 
+*---- LUSEKICK --- Activate/deactivate correctors.
+      else if (isp .eq. 9) then
+        call loukik
+ 
+*---- LUSEMONITOR --- Activate/deactivate monitors.
+      else if (isp .eq. 10) then
+        call loumon
+ 
+*---- LOGUESS --- Enter starting vector + tolerance for c.o. calc.
+      else if (isp .eq. 11) then
+        call logues
+      endif
+ 
+*---- Reset working space pointers.
+      call mzwork(0, dq(1), dq(1), - 1)
+      iwork = 0
+      nwork = 0
+ 
+      end
+      subroutine tscale(ti,tf,s)
+      implicit none
+      integer           i1,i2,i3
+      double precision  ti(6,6,6),tf(6,6,6),s
+
+      do 10 i1 = 1,6 
+        do 10 i2 = 1,6
+          do 10 i3 = 1,6
+            tf(i1,i2,i3)=s*ti(i1,i2,i3)
+  10  continue
+
+      end
++dk lomdis
+      subroutine lomdis(symm, jpl, a, nm, nc, calcmode, wMCS, flagCS)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Set up influence matrix for dispersion and orbit correction.       *
+*   Uses thin lens approximation for all elements.                     *
+* Input:                                                               *
+*   SYMM      (logical) Symmetry flag.                                 *
+*   JPL       (integer) 1: horizontal, 2: vertical.                    *
+*   NM        (integer) Number of monitors.                            *
+*   NC        (integer) Number of correctors.                          *
+*   calcmode  (char)    SVDCORR or MICADO                              *
+*   wMCS      (double)  weight for minimizing corrector strength       *
+*   flagCS    (integer) flag for minimizing corrector strength         *
+* Output:                                                              *
+*   A(NDIM,*) (real)    Influence matrix.                              *
+*----------------------------------------------------------------------*
+*
+* change to be made jzemella
+*       need to have the T162 element for each steerer to each monitor
+*       for dispersion calcuation.
+*       loop over all active correctors, loop over beamline and 
+*       print out at each monitor the element 
+*       use the (not) active to skip the unused correctors and monitors
+*       the function tmcat combines two R matrices and T tensors
+*       how to get in the middle of an element?? 
+*
++ca aparam
++ca memdum
++ca bankhead
++ca codata
++ca refer
++ca wstack
+      integer i,iflag,ipos,iocc,ienum,isp,jbyt,mcom,nd,nl
+      double precision denx,deny,el,el2,one,ta,tb,two,twopi,zero
+      logical           eflag
++ca cmdgroup
++ca elmgroup
++ca seqflag
++ca seqgroup
++ca beam
++ca colink
++ca mapelm
++ca optic0
++ca optic1
++ca stflag
++ca pi
+      parameter         (twopi = 2.0d0 * pi)
+      parameter         (zero  = 0.0d0, one = 1.0d0, two = 2.0d0)
+      parameter         (mcom  = 9 * mwflt)
+
+      logical           dosave(maxdof), fmap
+
+*---- add jzemella 2014-06-25 reset energy
+      double precision rsum, tsum,f,detl,enerc,enerm
+      dimension        rsum(6,6), tsum(6,6,6)
+      integer          jc,jm,jpl,nc,nm,ntmp
+      integer          jbit,nc1,nm1,indxC,indxM,flagC,flagM,flagI
+      double precision a,betm,betc,amum,amuc,wMCS
+      integer          flagCS
+      dimension        a(2*nm + flagCS*nc,nc)
+      logical          symm, anylcav
+      double precision ef,ei,dE,eSave,deltap
+      character*(mcnam) elmnam
+      character*(mcnam) monname,corname
+
+      character*(mcnam) calcmode
+      call utgnam(lccmd, 8, 8, calcmode)
+!      if ( calcmode .eq. 'MICADO'  ) then
+!        dimension        a(2*nm,nc)
+!      elseif ( calcmode .eq. 'SVDCORR' ) then 
+!      endif
+
+
+*---- Fill block for influence on orbit, clear block for dispersion.
+      do 10 jc = 1, nc
+      do 10 jm = 1, nm
+        a(jm,jc) = 0.0d0
+        a(nm+jm,jc) = 0.0d0
+        if ( calcmode .eq. 'SVDCORR' ) then 
+          a(2*nm+jc,jc) = 0.0d0
+        endif
+   10 continue
+
+
+      deltap=1.0e-3
+
+*---- Book pointer bank.
+      nl = iq(lsdir-1)
+      lcocor = 0
+      lcomon = 0
+      lcoelm = 0
+
+*---- jzemella: initializing some variables and loop over all active steerers
+      do 11 jc = 1, nc
+      nc1=1
+      nm1=1 
+      flagC=0
+      flagM=0
+      flagI=0
+      lccom = lq(lcseq-mscor)
+      indxC = lccom
+      lccom = lq(lcseq-msmon)
+      indxM = lccom
+
+*---- initialize energy and twiss parameters
+*      call twbtin(lcseq, .true., eflag)
+      call enfix
+      call enget
+      ener1=en0
+      deltas=deltap
+      ei=ener1
+      ef=ei
+
+      call m66one(rsum)
+      call uzero(tsum, 1, 216*mwflt)
+
+*---- Loop on complete working beam line.
+      suml = 0.0
+      lcali = 0
+      lcfld = 0
+      do 90 ipos = 1, nl
+        iflag = iq(lq(lcseq-msflg)+ipos)
+        lcelm = lq(ldbnk(3)-iq(lq(lcseq-msdir)+ipos))
+
+*---- Element: find transfer matrix.
+      if (jbyt(iflag,1,mcode) .eq. 1) then
+        call tmmap(.true., .false., orbit, fmap, el, ek, re, te)
+        isp = iq(lcelm+mbsp)
+
+*---- Get active corrector and monitors. This is probably too
+*---- complicated but it work for now. Room for improvement!
+          if (isp .ge. 14  .and.  isp .le. 19) then
+*---- Element is corrector (ISP = 14 ... 16).
+            if (isp .le. 16) then
+               if (indxC .ne. 0) then
+*---- Check if corrector is active for x-plane 
+                  if (jbit(iq(indxC),jpl+4) .ne. 0) then
+                     if (jpl .eq. 1 .and. isp .le. 15) then
+*---- Check if nth corrector in nth loop => starting of tmcat
+                        if (jc .eq. nc1) then
+                          flagC=1
+                          ei=en0
+                        endif
+                        nc1=nc1+1
+*---- Check if corrector is active for y-plane 
+                     elseif (jpl .eq. 2 .and. isp .ge. 15) then 
+*---- Check if nth corrector in nth loop => starting of tmcat
+                        if (jc .eq. nc1) then
+                          flagC=1
+                          ei=en0
+                        endif
+                        nc1=nc1+1
+                     endif
+                  endif
+                  indxC = lq(indxC-1)
+               endif
+            endif
+*---- Element is monitor (ISP = 17 ... 19).
+            if (isp .ge. 17) then
+*---- Check if monitor is active
+              if (jbit(iq(indxM),jpl+2) .ne. 0) then
+*---- Check x plane
+                if (jpl .eq. 1 .and. isp .le. 18) then
+                   flagM=1
+                   nm1=nm1+1
+*---- Check y plane
+                elseif (jpl .eq. 2 .and. isp .ge. 18) then
+                   flagM=1
+                   nm1=nm1+1
+                endif
+              endif 
+              indxM = lq(indxM-1)
+            endif
+          endif
+
+*---- concatenate maps
+      if (flagC .eq. 1 .and. fmap) then
+         call tmcat(.true., re, te, rsum, tsum, rsum, tsum)
+         ef=en0
+*         call tscale(te,te,ef/ei)
+      endif
+
+*---- fill influence matrix with values
+      if (flagM .eq. 1) then
+        if (jpl .eq. 1) then
+*----  include a factor of 2 to be ble to get right results
+* ORMs will set in second loop
+!          a(nm1-1,jc) =  rsum(1,2) !* (1-weight(jpl)) ! ORM
+          a(nm+nm1-1,jc) = rsum(1,2) ! DRM
+* debug
+*          write (88,'(2(1X,I4),2(1X,E15.6))') 
+*     +           nm1-1,jc, rsum(1,2), 2 * tsum(1,2,6) 
+        else 
+*---- include a factor of 2 to be able to get right results
+!          a(nm1-1,jc) = rsum(3,4) * (1-weight(jpl)) ! ORM
+          a(nm+nm1-1,jc) = rsum(3,4) ! DRM
+        endif
+        flagM=0
+      endif
+
+      endif
+   90 continue
+   11 continue
+
+ 
+*---- jzemella: initializing some variables and loop over all active steerers
+      do 12 jc = 1, nc
+      write (88,*) ""
+      nc1=1
+      nm1=1 
+      flagC=0
+      flagM=0
+      flagI=0
+      lccom = lq(lcseq-mscor)
+      indxC = lccom
+      lccom = lq(lcseq-msmon)
+      indxM = lccom
+
+*---- initialize energy and twiss parameters
+*      call twbtin(lcseq, .true., eflag)
+      call enfix
+      call enget
+      deltas=0.0
+      
+      ener1=en0
+      ei=ener1
+      ef=ei
+
+      call m66one(rsum)
+      call uzero(tsum, 1, 216*mwflt)
+
+*---- Loop on complete working beam line.
+      suml = 0.0
+      lcali = 0
+      lcfld = 0
+      do 91 ipos = 1, nl
+        iflag = iq(lq(lcseq-msflg)+ipos)
+        lcelm = lq(ldbnk(3)-iq(lq(lcseq-msdir)+ipos))
+
+*---- Element: find transfer matrix.
+      if (jbyt(iflag,1,mcode) .eq. 1) then
+        call tmmap(.true., .false., orbit, fmap, el, ek, re, te)
+        isp = iq(lcelm+mbsp)
+
+*---- Get active corrector and monitors. This is probably too
+*---- complicated but it work for now. Room for improvement!
+          if (isp .ge. 14  .and.  isp .le. 19) then
+*---- Element is corrector (ISP = 14 ... 16).
+            if (isp .le. 16) then
+               if (indxC .ne. 0) then
+*---- Check if corrector is active for x-plane 
+                  if (jbit(iq(indxC),jpl+4) .ne. 0) then
+                     if (jpl .eq. 1 .and. isp .le. 15) then
+*---- Check if nth corrector in nth loop => starting of tmcat
+                        if (jc .eq. nc1) then
+                          flagC=1
+          call utelem(lcseq, ipos, iflag, elmnam, iocc, ienum)
+          corname=elmnam
+                          ei=en0
+                        endif
+                        nc1=nc1+1
+*---- Check if corrector is active for y-plane 
+                     elseif (jpl .eq. 2 .and. isp .ge. 15) then 
+*---- Check if nth corrector in nth loop => starting of tmcat
+                        if (jc .eq. nc1) then
+                          flagC=1
+                          ei=en0
+          call utelem(lcseq, ipos, iflag, elmnam, iocc, ienum)
+          corname=elmnam
+                        endif
+                        nc1=nc1+1
+                     endif
+                  endif
+                  indxC = lq(indxC-1)
+               endif
+            endif
+*---- Element is monitor (ISP = 17 ... 19).
+            if (isp .ge. 17) then
+*---- Check if monitor is active
+              if (jbit(iq(indxM),jpl+2) .ne. 0) then
+*---- Check x plane
+                if (jpl .eq. 1 .and. isp .le. 18) then
+                   flagM=1
+                   nm1=nm1+1
+*---- Check y plane
+                elseif (jpl .eq. 2 .and. isp .ge. 18) then
+                   flagM=1
+                   nm1=nm1+1
+                endif
+              endif 
+              indxM = lq(indxM-1)
+            endif
+          endif
+
+*---- concatenate maps
+      if (flagC .eq. 1 .and. fmap) then
+         call tmcat(.true., re, te, rsum, tsum, rsum, tsum)
+*         call tscale(te,te,ef/ei)
+      endif
+
+*---- fill influence matrix with values
+      if (flagM .eq. 1) then
+        call utelem(lcseq, ipos, iflag, elmnam, iocc, ienum)
+        monname=elmnam
+        ef=en0
+        if (jpl .eq. 1) then
+*----  include a factor of 2 to be ble to get right results
+          a(nm1-1,jc) = rsum(1,2)*(1-weight(jpl)) ! ORM
+          a(nm+nm1-1,jc)=(a(nm+nm1-1,jc)-rsum(1,2))/deltap*(weight(jpl))! DRM
+          if ( calcmode .eq. 'SVDCORR' ) then
+            a(2*nm-1+jc,jc) = 1.0 * wMCS
+          endif
+!          a(nm+nm1-1,jc) = 2 * tsum(1,2,6) 
+*--- debug
+          !write (88,'(2(1X,A15), 2(1X,I4),3(1X,E15.6))') 
+!          write (88,'(2(1X,A15), 2(1X,I4),4(1X,F8.3))') 
+!     +    corname,monname, 
+!     +    nm1-1,jc, a(nm1-1,jc), rsum(1,2), a(nm+nm1-1,jc), tsum(1,2,6) 
+        else 
+*---- include a factor of 2 to be able to get right results
+          a(nm1-1,jc) = rsum(3,4)*(1-weight(jpl)) ! ORM
+          a(nm+nm1-1,jc)=(a(nm+nm1-1,jc)-rsum(3,4))/deltap*(weight(jpl))! DRM
+          if ( calcmode .eq. 'SVDCORR' ) then
+            a(2*nm-1+jc,jc) = 1.0 * wMCS
+          endif
+        endif
+        flagM=0
+      endif
+
+      endif
+   91 continue
+      deltas=0.0d0
+   12 continue
+
+
+      end
++dk lomica
+      subroutine lomica
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Closed orbit correction by Micado algorithm, given monitor reads.  *
+* MICADO command:                                                      *
+*   ERROR     (real)    Tolerance for MICADO algorithm.                *
+*   NCORR     (integer) Number of correctors allowed.                  *
+*   C2LIST    (name)    Corrector list desired after correction.       *
+*   M2LIST    (name)    Monitor list desired after correction.         *
+*   HWEIGHT   (real)    Weight for horizontal dispersion correction.   *
+*   VWEIGHT   (real)    Weight for vertical dispersion correction.     *
+*----------------------------------------------------------------------*
+* change jzemella 2014-05-06
+*   MODE      (name)    Method for correction calculation              *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca seqgroup
++ca codata
++ca colink
++ca refer
++ca status
++ca zunit
+      integer ilc2,ilm1,jpl,jplmax,jplmin,nkick,nlist
+      double precision drms,one,rrms,zero
+ 
+      parameter         (nlist = 3, zero = 0.0d0, one = 1.0d0)
+      character*(mcnam) dlist(nlist), clist(2), cplane
+      character*1       plane(2)
+      dimension         drms(2), rrms(2)
+      logical           ok
+ 
+      data dlist        / 'NONE', 'USED', 'ALL' /
+      data plane        / 'X', 'Y' /
+ 
+* change jzemella 2014-05-06
+       character*(mcnam) calcmode
+       double precision tol, wMCS
+
+*---- Check main beam line.
+      call lnchck('LMICADO', error)
+      if (error) go to 9999
+      lscom = lq(lcseq-mscom)
+      call ncopy(iq(lscom+1), ncor, 2)
+      call ncopy(iq(lscom+3), nmon, 2)
+      call ucopy(q(lscom+5), halfqx, 2*mwflt)
+ 
+*---- Extract data.
+      qual = zero
+      call utgflt(lccmd, 1, 1, qual)
+ 
+      nkick = 0
+      call utgint(lccmd, 2, 2, nkick)
+ 
+      clist(1) = ' '
+      clist(2) = ' '
+      call utgnam(lccmd, 3, 4, clist)
+      call utlook(clist(1), dlist, nlist, ilc2)
+      call utlook(clist(2), dlist, nlist, ilm1)
+ 
+      weight(1) = zero
+      weight(2) = zero
+      call utgflt(lccmd, 5, 6, weight)
+
+      cplane = ' '
+      call utgnam(lccmd, 7, 7, cplane)
+      jplmin = 1
+      jplmax = 2
+      if (cplane .eq. 'X') then
+        jplmax = 1
+      else if (cplane .eq. 'Y') then
+        jplmin = 2
+      endif
+
+* change jzemella 2014-05-06 
+      calcmode = 'MICADO'
+      call utgnam(lccmd, 8, 8, calcmode)
+      tol=1.E-8
+      call utgflt(lccmd, 9, 9, tol)
+      write (*,*) 'SVD  cutoff', tol
+
+      wMCS=0.0
+      call utgflt(lccmd, 10, 10, wMCS)
+      write (*,*) 'Weight to minimize cor strength', wMCS
+      
+ 
+*---- Check presence of corrector and monitor table.
+      if (lq(lcseq-mscom) .eq. 0) then
+        call aafail('LOMICA', 1, 'No monitor readings available.')
+        go to 9999
+      endif
+
+*---- Print values before correction.
+*      call lopkik(1, '(before correction)')
+*      call lopdis(ilm1, '(before correction)', rrms, drms)
+ 
+*---- Compute new corrector settings.
+      do 90 jpl = jplmin, jplmax
+        if (weight(jpl) .eq. zero) then
+          write (iqlog, 910) plane(jpl)
+          call lolorb(nkick, jpl, calcmode,tol,wMCS, ok)
+        else
+          write (iqlog, 920) plane(jpl), weight(jpl)
+          call loldis(nkick, jpl, calcmode, tol,wMCS, ok)
+        endif
+   90 continue
+ 
+*---- Print corrector and monitor tables after correction.
+      call lopkik(ilc2, '(after correction)')
+ 
+  910 format(' '/t11,'Beginning orbit correction for plane ',a1,'.')
+  920 format(' '/
+     +       t11,'Beginning orbit and dispersion correction for plane ',
+     +       a1,','/
+     +       t11,'Weight for dispersion = ',f12.6)
+ 
+ 9999 end
++dk lomorb
+      subroutine lomorb(symm, jpl, a, nm, nc,calcmode, wMCS,flagmCS)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Set up influence matrix for closed orbit correction.               *
+* Input:                                                               *
+*   SYMM      (logical) Symmetry flag.                                 *
+*   JPL       (integer) 1: horizontal, 2: vertical.                    *
+*   NM        (integer) Number of monitors.                            *
+*   NC        (integer) Number of correctors.                          *
+*   calcmode  (char)    SVDCORR or MICADO                              *
+*   wMCS      (double ) weight for minimizing corrector strength       *
+*   flagmCS   (integer) flag for minimizing corrector strength         *
+* Output:                                                              *
+*   A(NDIM,*) (real)    Influence matrix.                              *
+*----------------------------------------------------------------------*
++ca aparam
+      integer i,iflag,ipos,isp,jbyt,mcom,nd,nl
+      double precision denx,deny,el,el2,one,ta,tb,two,twopi,zero
+      logical           eflag
++ca memdef 
++ca bankhead
++ca cmdgroup
++ca elmgroup
++ca seqflag
++ca seqgroup
++ca beam
++ca codata
++ca colink
++ca mapelm
++ca optic0
++ca optic1
++ca refer
++ca stflag
++ca pi
+      parameter         (twopi = 2.0d0 * pi)
+      parameter         (zero  = 0.0d0, one = 1.0d0, two = 2.0d0)
+      parameter         (mcom  = 9 * mwflt)
+
+      logical           dosave(maxdof), fmap
+
+*---- add jzemella 2014-06-25 reset energy
+      double precision rsum, tsum,f,detl
+      dimension        rsum(6,6), tsum(6,6,6)
+      integer          jc,jm,jpl,nc,nm
+      integer          jbit,nc1,nm1,indxC,indxM,flagC,flagM,flagI
+      double precision a,betm,betc,amum,amuc,wMCS
+      character*(mcnam) calcmode
+      integer          flagmCS
+      dimension        a(nm +  flagmCS*nc,nc)
+      logical          symm
+      
+!      if ( calcmode .eq. 'MICADO'  ) then 
+!      dimension        a(nm,nc)
+!      elseif ( calcmode .eq. 'SVDCORR' ) then
+!      endif
+ 
+*---- clear block for influence on orbit
+      do 10 jc = 1, nc
+      do 10 jm = 1, nm
+        a(jm,jc) = 0.0d0
+        if ( calcmode .eq. 'SVDCORR' ) then
+          a(nm+jc,jc) = 0.0d0
+        endif
+   10 continue
+
+*---- Allocate working space.
+*      isave = iwork
+*      ic    = isave
+*      im    = ic + nc
+*      iwork = im + nm
+*      if (iwork .gt. nwork) then
+*        call mzwork(0, dq(1), dq(iwork+1), 2)
+*        nwork = iwork
+*      endif
+
+*---- Book pointer bank.
+      nl = iq(lsdir-1)
+      lcocor = 0
+      lcomon = 0
+      lcoelm = 0
+
+*      call mzbook(2, lscom, lcseq, -mscom, 'COTB', nl, nl, nd, 2, 0)
+
+*---- jzemella: initializing some variables and loop over all active steerers
+      do 11 jc = 1, nc
+      nc1=1
+      nm1=1 
+      flagC=0
+      flagM=0
+      flagI=0
+      lccom = lq(lcseq-mscor)
+      indxC = lccom
+      lccom = lq(lcseq-msmon)
+      indxM = lccom
+
+
+*---- initialize energy and twiss parameters
+*      call twbtin(lcseq, .true., eflag)
+      call enfix
+      call enget
+      ener1=en0
+
+      call m66one(rsum)
+      call uzero(tsum, 1, 216*mwflt)
+
+*---- Loop on complete working beam line.
+      suml = 0.0
+      lcali = 0
+      lcfld = 0
+      do 90 ipos = 1, nl
+        iflag = iq(lq(lcseq-msflg)+ipos)
+        lcelm = lq(ldbnk(3)-iq(lq(lcseq-msdir)+ipos))
+
+*---- Element: find transfer matrix.
+      if (jbyt(iflag,1,mcode) .eq. 1) then
+        call tmmap(.true., .false., orbit, fmap, el, ek, re, te)
+        isp = iq(lcelm+mbsp)
+
+*---- jzemella: scale by square root of the determinant of the
+*     longitudinal 2x2 part of the R-matrix (TOR/MDW)
+*      detl = re(5,5)*re(6,6) - re(5,6)*re(6,5)
+*      f = one / sqrt(detl)
+*      call m66scl(f, re, re)
+
+*---- Get active corrector and monitors. This is probably too
+*---- complicated but it work for now. Room for improvement!!
+          if (isp .ge. 14  .and.  isp .le. 19) then
+*---- Element is corrector (ISP = 14 ... 16).
+            if (isp .le. 16) then
+               if (indxC .ne. 0) then
+*---- Check if corrector is active for x-plane 
+                  if (jbit(iq(indxC),jpl+4) .ne. 0) then
+                     if (jpl .eq. 1 .and. isp .le. 15) then
+*---- Check if nth corrector in nth loop => starting of tmcat
+                        if (jc .eq. nc1) then
+                           flagC=1
+                        endif
+                        nc1=nc1+1
+*---- Check if corrector is active for y-plane 
+                     elseif (jpl .eq. 2 .and. isp .ge. 15) then 
+*---- Check if nth corrector in nth loop => starting of tmcat
+                       if (jc .eq. nc1) then
+                          flagC=1
+                       endif
+                       nc1=nc1+1
+                     endif
+                  endif
+                  indxC = lq(indxC-1)
+               endif
+            endif
+*---- Element is monitor (ISP = 17 ... 19).
+            if (isp .ge. 17) then
+*---- Check if monitor is active
+              if (jbit(iq(indxM),jpl+2) .ne. 0) then
+*---- Check x plane
+                if (jpl .eq. 1 .and. isp .le. 18) then
+                   flagM=1
+                   nm1=nm1+1
+*---- Check y plane
+                elseif (jpl .eq. 2 .and. isp .ge. 18) then
+                   flagM=1
+                   nm1=nm1+1
+                endif
+              endif 
+             indxM = lq(indxM-1)
+            endif
+          endif
+
+      if (flagC .eq. 1 .and. fmap) then
+         call tmcat(.false., re, te, rsum, tsum, rsum, tsum)
+      endif
+
+*---- jzemella: fill influence matrix with values
+      if (flagM .eq. 1) then
+        if (jpl .eq. 1) then
+          a(nm1-1,jc) = rsum(1,2)  ! ORM
+          if ( calcmode .eq. 'SVDCORR' ) then
+            a(nm1-1+jc,jc) = 1.0 * wMCS  ! to minimize corrector strength 
+          endif
+          write(88,'(i4,1x,i4,e15.6)') nm1-1,jc,rsum(1,2)
+        else 
+          a(nm1-1,jc) = rsum(3,4)  ! ORM
+          if ( calcmode .eq. 'SVDCORR' ) then
+            a(nm1-1+jc,jc) = 1.0 * wMCS  ! to minimize corrector strength 
+          endif
+        endif
+        flagM=0
+      endif
+
+*      if (nm .lt. nm1) then
+*        flagC=0
+*      endif
+
+      endif
+   90 continue
+   11 continue
+ 
+*---- Release working store.
+*      iwork = isave
+      end
++dk lopdis
+      subroutine lopdis(list, title, rrms, drms)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Print table of dispersion and orbit at all monitors.               *
+* Input:                                                               *
+*   LIST      (integer) Level of output desired.                       *
+*   TITLE     (char)    Table type header.                             *
+* Output:                                                              *
+*   RRMS:     (real)    R.m.s. orbit error.                            *
+*   DRMS:     (real)    R.m.s. dispersion error.                       *
+*----------------------------------------------------------------------*
++ca aparam
+      integer idir,iflag,ihdcnt,ihdmax,ihdmin,ihrcnt,ihrmax,ihrmin,iocc,
+     +ipos,istat,ivdcnt,ivdmax,ivdmin,ivrcnt,ivrmax,ivrmin,jbyt,lenhed,
+     +list,nline,npage,number
+      double precision drms,hdmax,hdmin,hdsum,hrmax,hrmin,hrsum,
+     +rrms,utwopi,vdmax,vdmin,vdsum,vrmax,vrmin,vrsum
+      character*(*)     title
+      dimension         rrms(2), drms(2)
++ca memdum
++ca seqflag
++ca seqgroup
++ca codata
++ca refer
++ca zunit
+
+      parameter         (lenhed = 6)
++ca maxlin
++ca pi
+      parameter         (utwopi = 1.0 / (2.0 * pi))
+ 
+      character*(mcnam) monnam, linnam
+      character*(mcnam) ahdmax, ahdmin, ahrmax, ahrmin
+      character*(mcnam) avdmax, avdmin, avrmax, avrmin
+      character*4       orbeff, diseff
+      logical           dishor, disver, orbhor, orbver, print
+ 
+      if (lq(lcseq-msmon) .eq. 0) go to 9999
+      ihdcnt = 0
+      ihrcnt = 0
+      ivdcnt = 0
+      ivrcnt = 0
+ 
+      hdmin = + 1.e10
+      hdmax = - 1.e10
+      hdsum = 0.0
+      ihdmin = 0
+      ihdmax = 0
+      ahdmax = ' '
+      ahdmin = ' '
+ 
+      vdmin = + 1.e10
+      vdmax = - 1.e10
+      vdsum = 0.0
+      ivdmin = 0
+      ivdmax = 0
+      avdmax = ' '
+      avdmin = ' '
+ 
+      hrmin = + 1.e10
+      hrmax = - 1.e10
+      hrsum = 0.0
+      ihrmin = 0
+      ihrmax = 0
+      ahrmax = ' '
+      ahrmin = ' '
+ 
+      vrmin = + 1.e10
+      vrmax = - 1.e10
+      vrsum = 0.0
+      ivrmin = 0
+      ivrmax = 0
+      avrmax = ' '
+      avrmin = ' '
+ 
+*---- Print page header.
+      npage = 1
+      call prpage(iqpr2)
+      call uhtoc(q(lcseq+msbn), mcnam, linnam, mcnam)
+* change jzemella 2014-05-04
+      write (*, 910) title, linnam, npage
+*      write (iqpr2, 910) title, linnam, npage
+      nline = 2
+ 
+*---- If listing, print sub-header.
+      print = list .ge. 3
+      if (list .gt. 1) then
+        call prline(iqpr2)
+        write (iqpr2, 920)
+        call prline(iqpr2)
+        nline = lenhed
+      endif
+ 
+*---- Loop through monitor table.
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        call ucopy(q(lccom+1), xcm, iq(lccom-1))
+ 
+*---- Fetch element information.
+        ipos   = iq(lccom-5)
+        idir   = iq(lq(lcseq-msdir)+ipos)
+        iflag  = iq(lq(lcseq-msflg)+ipos)
+        number = iq(lq(lcseq-msnum)+ipos)
+        iocc   = jbyt(iflag,mocc1,mocc2)
+        call diname(ldbnk, idir, monnam)
+ 
+*---- Monitor status.
+        orbhor = .false.
+        orbver = .false.
+        orbeff = 'off'
+        dishor = .false.
+        disver = .false.
+        diseff = 'off'
+        istat = jbyt(iq(lccom),3,2)
+        if (istat .eq. 1) then
+          orbhor = .true.
+          orbeff = 'x'
+        else if (istat .eq. 2) then
+          orbver = .true.
+          orbeff = 'y'
+        else if (istat .eq. 3) then
+          orbhor = .true.
+          orbver = .true.
+          orbeff = 'x/y'
+        endif
+        istat = jbyt(iq(lccom),5,2)
+        if (istat .eq. 1) then
+          dishor = .true.
+          diseff = 'x'
+        else if (istat .eq. 2) then
+          disver = .true.
+          diseff = 'y'
+        else if (istat .eq. 3) then
+          dishor = .true.
+          disver = .true.
+          diseff = 'x/y'
+        endif
+ 
+*---- Extremal and r.m.s. values.
+        if (dishor) then
+          ihdcnt = ihdcnt + 1
+          if (dxcm .lt. hdmin) then
+            hdmin = dxcm
+            ihdmin = iocc
+            ahdmin = monnam
+          endif
+          if (dxcm .gt. hdmax) then
+            hdmax = dxcm
+            ihdmax = iocc
+            ahdmax = monnam
+          endif
+          hdsum = hdsum + dxcm**2
+        endif
+        if (orbhor) then
+          ihrcnt = ihrcnt + 1
+          if (xcm .lt. hrmin) then
+            hrmin = xcm
+            ihrmin = iocc
+            ahrmin = monnam
+          endif
+          if (xcm .gt. hrmax) then
+            hrmax = xcm
+            ihrmax = iocc
+            ahrmax = monnam
+          endif
+          hrsum = hrsum + xcm**2
+        endif
+        if (disver) then
+          ivdcnt = ivdcnt + 1
+          if (dycm .lt. vdmin) then
+            vdmin = dycm
+            ivdmin = iocc
+            avdmin = monnam
+          endif
+          if (dycm .gt. vdmax) then
+            vdmax = dycm
+            ivdmax = iocc
+            avdmax = monnam
+          endif
+          vdsum = vdsum + dycm**2
+        endif
+        if (orbver) then
+          ivrcnt = ivrcnt + 1
+          if (ycm .lt. vrmin) then
+            vrmin = ycm
+            ivrmin = iocc
+            avrmin = monnam
+          endif
+          if (ycm .gt. vrmax) then
+            vrmax = ycm
+            ivrmax = iocc
+            avrmax = monnam
+          endif
+          vrsum = vrsum + ycm**2
+        endif
+ 
+*---- Partial print only?
+        if (list .eq. 2) then
+          print = dishor .or. disver .or. orbhor .or. orbver
+        endif
+
+*---- Print.
+        if (print) then
+          if (nline .ge. maxlin) then
+            npage = npage + 1
+            call prpage(iqpr2)
+            write (*, 910) title, linnam, npage
+*            write (iqpr2, 910) title, linnam, npage
+            call prline(iqpr2)
+* change jzemella 2014-05-04
+            write (*, 920)
+*            write (iqpr2, 920)
+            call prline(iqpr2)
+            nline = lenhed
+          endif
+          nline = nline + 1
+* change jzemella 2014-05-04
+          write (*, 930) number, monnam, iocc, scm,
+*          write (iqpr2, 930) number, monnam, iocc, scm,
+     +      xcm*1000.0, dxcm, betxcm, amuxcm*utwopi, orbeff,
+     +      ycm*1000.0, dycm, betycm, amuycm*utwopi, diseff
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+*---- Summary lines.
+      drms(1) = sqrt(hdsum / float(max(1, ihdcnt)))
+      drms(2) = sqrt(vdsum / float(max(1, ivdcnt)))
+      hrmin = hrmin * 1000.0
+      hrmax = hrmax * 1000.0
+      rrms(1) = sqrt(hrsum / float(max(1, ihrcnt))) * 1000.0
+      vrmin = vrmin * 1000.0
+      vrmax = vrmax * 1000.0
+      rrms(2) = sqrt(vrsum / float(max(1, ivrcnt))) * 1000.0
+ 
+*---- Print summary.
+      call prline(iqpr2)
+* change jzemella 2014-05-04
+      write (*, 940) ihrcnt, ivrcnt, ihdcnt, ivdcnt, nmon,
+*      write (iqpr2, 940) ihrcnt, ivrcnt, ihdcnt, ivdcnt, nmon,
+     +                   hdmin, ahdmin, ihdmin, vdmin, avdmin, ivdmin,
+     +                   hdmax, ahdmax, ihdmax, vdmax, avdmax, ivdmax,
+     +                   drms,
+     +                   hrmin, ahrmin, ihrmin, vrmin, avrmin, ivrmin,
+     +                   hrmax, ahrmax, ihrmax, vrmax, avrmax, ivrmax,
+     +                   rrms
+      call prline(iqpr2)
+ 
+  910 format(' Orbit and dispersion at monitors ',a,' for beam line ',
+     +       a,t122,'page',i6)
+  920 format(' Number  name   occur.      position',
+     +       6x,'xread',9x,'Dx',12x,'betx',10x,'mux',11x,'effect'/
+     +       42x,'yread',9x,'Dy',12x,'bety',10x,'muy'/
+     +       28x,'[m]',11x,'[mm]',10x,2('[m]',11x),'[2*pi]')
+  930 format(' ',i6,2x,a8,i5,5f14.6,6x,'orbit:      ',a4/
+     +       36x,4f14.6,6x,'dispersion: ',a4)
+  940 format(t34,'horizontal',t84,'vertical'/
+     +       ' Orbit monitors used:',t25,i8,t75,i8/
+     +       ' Dispersion monitors used:',t25,i8,t75,i8/
+     +       ' Total monitors:',t25,i8,t75,i8/
+     +       ' Minimum dispersion:',
+     +       t25,f15.6,' m  at ',a,' [',i5,']',
+     +       t75,f15.6,' m  at ',a,' [',i5,']'/
+     +       ' Maximum dispersion:',
+     +       t25,f15.6,' m  at ',a,' [',i5,']',
+     +       t75,f15.6,' m  at ',a,' [',i5,']'/
+     +       ' R.m.s. dispersion:',t25,f15.6,' m',t75,f15.6,' m'/
+     +       ' Minimum readings:',
+     +       t25,f15.6,' mm at ',a,' [',i5,']',
+     +       t75,f15.6,' mm at ',a,' [',i5,']'/
+     +       ' Maximum readings:',
+     +       t25,f15.6,' mm at ',a,' [',i5,']',
+     +       t75,f15.6,' mm at ',a,' [',i5,']'/
+     +       ' R.m.s. readings:',t25,f15.6,' mm',t75,f15.6,' mm')
+ 
+ 9999 end
++dk lopkik
+      subroutine lopkik(list, title)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Print table of all correctors in the machine.                      *
+* Input:                                                               *
+*   LIST      (integer) Level of output desired.                       *
+*   TITLE     (char)    Table type header.                             *
+*----------------------------------------------------------------------*
++ca aparam
+      integer idir,iflag,iocc,ipos,istat,jbyt,lenhed,list,maxh,maxv,
+     +nline,npage,number,numh,numv
+      double precision habs,hmax,hrms,utwopi,vabs,vmax,vrms
+      character*(*)     title
++ca memdum
++ca seqflag
++ca seqgroup
++ca codata
++ca colink
++ca refer
++ca zunit
+
+      parameter         (lenhed = 6)
++ca maxlin
++ca pi
+      parameter         (utwopi = 1.0 / (2.0 * pi))
+ 
+      character*(mcnam) cornam, linnam, hmaxnm, vmaxnm
+      character*4       effect
+      logical           hor,    print,  ver
+ 
+      if (lq(lcseq-mscom) .eq. 0) go to 9999
+      numh = 0
+      hmax = 0.0
+      hrms = 0.0
+      maxh = 0
+      hmaxnm = ' '
+      numv = 0
+      vmax = 0.0
+      vrms = 0.0
+      maxv = 0
+      vmaxnm = ' '
+ 
+*---- Print page header.
+      npage = 1
+      call prpage(iqpr2)
+      call uhtoc(q(lcseq+msbn), mcnam, linnam, mcnam)
+* change jzemella 2014-05-04
+      write (*, 910) title, linnam, npage
+*      write (iqpr2, 910) title, linnam, npage
+      nline = 2
+ 
+*---- If listing, print sub-header.
+      print = list .ge. 3
+      if (list .gt. 1) then
+        call prline(iqpr2)
+        write (iqpr2, 920)
+        call prline(iqpr2)
+        nline = lenhed
+      endif
+ 
+*---- Loop on correctors.
+      lccom = lq(lcseq-mscor)
+   10 if (lccom .ne. 0) then
+        call ucopy(q(lccom+1), xcm, iq(lccom-1))
+ 
+*---- Fetch element information.
+        ipos   = iq(lccom-5)
+        idir   = iq(lq(lcseq-msdir)+ipos)
+        iflag  = iq(lq(lcseq-msflg)+ipos)
+        number = iq(lq(lcseq-msnum)+ipos)
+        iocc   = jbyt(iflag,mocc1,mocc2)
+        call diname(ldbnk, idir, cornam)
+ 
+*---- Corrector effect.
+        hor = .false.
+        ver = .false.
+        istat = jbyt(iq(lccom),5,2)
+        if (istat .eq. 0) then
+          effect = 'off'
+        else if (istat .eq. 1) then
+          effect = 'x'
+          hor = xcm .ne. 0.0
+        else if (istat .eq. 2) then
+          effect = 'y'
+          ver = ycm .ne. 0.0
+        else
+          effect = 'x/y'
+          hor = xcm .ne. 0.0
+          ver = ycm .ne. 0.0
+        endif
+ 
+*---- Maximum and r.m.s. value.
+        if (hor) then
+          numh = numh + 1
+          habs = abs(xcm)
+          hrms = hrms + habs**2
+          if (habs .gt. hmax) then
+            hmax = habs
+            maxh = iocc
+            hmaxnm = cornam
+          endif
+        endif
+        if (ver) then
+          numv = numv + 1
+          vabs = abs(ycm)
+          vrms = vrms + vabs**2
+          if (vabs .gt. vmax) then
+            vmax = vabs
+            maxv = iocc
+            vmaxnm = cornam
+          endif
+        endif
+ 
+*---- Active correctors only?
+        if (list .eq. 2) print = hor .or. ver
+ 
+*---- Print.
+        if (print) then
+          if (nline .ge. maxlin) then
+            npage = npage + 1
+            call prpage(iqpr2)
+* change jzemella 2014-05-04
+            write (*, 910) title, linnam, npage
+*            write (iqpr2, 910) title, linnam, npage
+            call prline(iqpr2)
+* change jzemella 2014-05-04
+            write (*, 920)
+*            write (iqpr2, 920)
+            call prline(iqpr2)
+            nline = lenhed
+          endif
+          nline = nline + 1
+* change jzemella 2014-05-04
+          write (*, 930) number, cornam, iocc, scm,
+*          write (iqpr2, 930) number, cornam, iocc, scm,
+     +                       xcm*1000.0, ycm*1000.0, betxcm, betycm,
+     +                       amuxcm*utwopi, amuycm*utwopi, effect
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+*---- Summary lines.
+      hmax = hmax * 1000.0
+      hrms = sqrt(hrms / float(max(1, numh))) * 1000.0
+      vmax = vmax * 1000.0
+      vrms = sqrt(vrms / float(max(1, numv))) * 1000.0
+      call prline(iqpr2)
+* change jzemella 2014-05-04
+      write (*, 940) numh, ncor(1), numv, ncor(2),
+*      write (iqpr2, 940) numh, ncor(1), numv, ncor(2),
+     +                   hmax, hmaxnm, maxh, vmax, vmaxnm, maxv,
+     +                   hrms, vrms
+      call prline(iqpr2)
+ 
+  910 format(' Corrector strengths ',a,' for beam line ',a,
+     +       t122,'page',i6)
+  920 format(' Number  name   occur.      position      xcorr',9x,
+     +       'ycorr',9x,'betx',10x,'bety',10x,'mux',11x,'muy',10x,
+     +       'effect'/
+     +       28x,'[m]',11x,2('[mrad]',8x),2('[m]',11x),2('[2*pi]',8x))
+  930 format(' ',i6,2x,a8,i5,7f14.6,5x,a4)
+  940 format(t34,'horizontal',t84,'vertical'/
+     +       ' Correctors used:',
+     +       t25,i8,' (of ',i8,')',t75,i8,' (of ',i8,')'/
+     +       ' Maximum strengths:',
+     +       t25,f15.6,' mrad at ',a,' [',i5,']',
+     +       t75,f15.6,' mrad at ',a,' [',i5,']'/
+     +       ' R.m.s. strengths:',t25,f15.6,' mrad',t75,f15.6,' mrad')
+ 
+ 9999 end
++dk lopmon
+      subroutine lopmon(list, title, rms)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Print table of all monitors in the machine.                        *
+* Input:                                                               *
+*   LIST      (integer) Level of output desired.                       *
+*   TITLE     (char)    Table type header.                             *
+*----------------------------------------------------------------------*
++ca aparam
+      integer idir,iflag,iocc,ipos,istat,jbyt,lenhed,list,maxh,maxv,
+     +minh,minv,nline,npage,number,numh,numv
+      double precision hmax,hmin,hrms,hsum,rms,utwopi,vmax,vmin,
+     +vrms,vsum
+      character*(*)     title
++ca memdum
++ca seqflag
++ca seqgroup
++ca codata
++ca refer
++ca zunit
+
+      parameter         (lenhed = 6)
++ca maxlin
++ca pi
+      parameter         (utwopi = 1.0 / (2.0 * pi))
+ 
+      character*(mcnam) monnam, linnam, hmaxnm, hminnm, vmaxnm, vminnm
+      character*4       effect
+      logical           hor,    print,  ver
+ 
+      if (lq(lcseq-msmon) .eq. 0) go to 9999
+      hmin = + 1.e10
+      hmax = - 1.e10
+      hsum = 0.0
+      numh = 0
+      minh = 0
+      maxh = 0
+      hmaxnm = ' '
+      hminnm = ' '
+      vmin = + 1.e10
+      vmax = - 1.e10
+      vsum = 0.0
+      numv = 0
+      minv = 0
+      maxv = 0
+      vmaxnm = ' '
+      vminnm = ' '
+ 
+*---- Print page header.
+      npage = 1
+      call prpage(iqpr2)
+      call uhtoc(q(lcseq+msbn), mcnam, linnam, mcnam)
+      write (iqpr2, 910) title, linnam, npage
+      nline = 2
+ 
+*---- If listing, print sub-header.
+      print = list .ge. 3
+      if (list .gt. 1) then
+        call prline(iqpr2)
+        write (iqpr2, 920)
+        call prline(iqpr2)
+        nline = lenhed
+      endif
+ 
+*---- Loop through monitor table.
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        call ucopy(q(lccom+1), xcm, iq(lccom-1))
+ 
+*---- Fetch element information.
+        ipos   = iq(lccom-5)
+        idir   = iq(lq(lcseq-msdir)+ipos)
+        iflag  = iq(lq(lcseq-msflg)+ipos)
+        number = iq(lq(lcseq-msnum)+ipos)
+        iocc   = jbyt(iflag,mocc1,mocc2)
+        call diname(ldbnk, idir, monnam)
+ 
+*---- Monitor status.
+        hor = .false.
+        ver = .false.
+        istat = jbyt(iq(lccom),3,2)
+        effect = 'off'
+        if (istat .eq. 1) then
+          hor = .true.
+          effect = 'x'
+        else if (istat .eq. 2) then
+          ver = .true.
+          effect = 'y'
+        else if (istat .eq. 3) then
+          hor = .true.
+          ver = .true.
+          effect = 'x/y'
+        endif
+ 
+*---- Extremal and r.m.s. values.
+        if (hor) then
+          numh = numh + 1
+          if (xcm .lt. hmin) then
+            hmin = xcm
+            minh = iocc
+            hminnm = monnam
+          endif
+          if (xcm .gt. hmax) then
+            hmax = xcm
+            maxh = iocc
+            hmaxnm = monnam
+          endif
+          hsum = hsum + xcm**2
+        endif
+        if (ver) then
+          numv = numv + 1
+          if (ycm .lt. vmin) then
+            vmin = ycm
+            minv = iocc
+            vminnm = monnam
+          endif
+          if (ycm .gt. vmax) then
+            vmax = ycm
+            maxv = iocc
+            vmaxnm = monnam
+          endif
+          vsum = vsum + ycm**2
+        endif
+ 
+*---- Partial print only?
+        if (list .eq. 2) print = hor .or. ver
+ 
+*---- Print.
+        if (print) then
+          if (nline .ge. maxlin) then
+            npage = npage + 1
+            call prpage(iqpr2)
+            write (iqpr2, 910) title, linnam, npage
+            call prline(iqpr2)
+            write (iqpr2, 920)
+            call prline(iqpr2)
+            nline = lenhed
+          endif
+          nline = nline + 1
+          write (iqpr2, 930) number, monnam, iocc, scm,
+     +                       xcm*1000.0, ycm*1000.0, betxcm, betycm,
+     +                       amuxcm*utwopi, amuycm*utwopi, effect
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+*---- Summary lines.
+      hmin = hmin * 1000.0
+      hmax = hmax * 1000.0
+      hrms = sqrt(hsum / float(max(1, numh))) * 1000.0
+      vmin = vmin * 1000.0
+      vmax = vmax * 1000.0
+      vrms = sqrt(vsum / float(max(1, numv))) * 1000.0
+      rms = max(hrms, vrms)
+ 
+*---- Print summary.
+      call prline(iqpr2)
+      write (iqpr2, 940) numh, nmon(1), numv, nmon(2),
+     +                   hmin, hminnm, minh, vmin, vminnm, minv,
+     +                   hmax, hmaxnm, maxh, vmax, vmaxnm, maxv,
+     +                   hrms, vrms
+      call prline(iqpr2)
+ 
+  910 format(' Monitor readings ',a,' for beam line ',a,
+     +       t122,'page',i6)
+  920 format(' Number  name   occur.      position      xread',9x,
+     +       'yread',9x,'betx',10x,'bety',10x,'mux',11x,'muy',10x,
+     +       'effect'/
+     +       28x,'[m]',11x,2('[mm]',10x),2('[m]',11x),2('[2*pi]',8x))
+  930 format(' ',i6,2x,a8,i5,7f14.6,5x,a4)
+  940 format(t34,'horizontal',t84,'vertical'/
+     +       ' Monitors used:',
+     +       t25,i8,' (of ',i8,')',t75,i8,' (of ',i8,')'/
+     +       ' Minimum readings:',
+     +       t25,f15.6,' mm at ',a,' [',i5,']',
+     +       t75,f15.6,' mm at ',a,' [',i5,']'/
+     +       ' Maximum readings:',
+     +       t25,f15.6,' mm at ',a,' [',i5,']',
+     +       t75,f15.6,' mm at ',a,' [',i5,']'/
+     +       ' R.m.s. readings:',t25,f15.6,' mm',t75,f15.6,' mm')
+ 
+ 9999 end
++dk lordis
+      subroutine lordis
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Get dispersion reading from a TFS file.                            *
+* GETDISP command:                                                     *
+*   FILENAME  (string)  TFS file name to be read.                      *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca seqflag
++ca seqgroup
++ca message
++ca codata
++ca colink
++ca refer
++ca status
++ca tbpara
+      integer ibias1,ibias2,ibias3,ibias4,idir,iform1,iform2,iform3,
+     +iform4,ileng,istat,iunit,jrow,nrow
+ 
+      character*(mcfil) filnam
+      character*(mcnam) monnam, rednam, tabnam
+ 
+      data tabnam       / '*DISP TABLE*' /
+ 
+*---- Check main beam line.
+      call lnchck('LGETDISP', error)
+      if (error) go to 800
+ 
+*---- Retrieve file name.
+      filnam = 'dispersion'
+      call utgstr(lccmd, 1, 1, filnam)
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 800
+ 
+*---- Read table in TFS format.
+      call flopen(filnam, 'SRFD', 0, 0, iunit, error)
+      if (error) go to 800
+      call tbrtfs(tabnam, iunit)
+      call flname(iunit, filnam)
+      call flclos(iunit, error)
+      if (error) go to 800
+ 
+*---- Check table format.
+      call tbopen(tabnam, 1, lcotab)
+      call tbcol(lcotab, 'PUNAME', iform1, ibias1)
+      if (iform1 .ne. 5) then
+        write (msg, 910) 'PUNAME', 'string'
+        call aafail('LORDIS', 1, msg)
+      endif
+      call tbcol(lcotab, 'DX', iform2, ibias2)
+      if (iform2 .lt. 3  .or.  iform2 .gt. 4) then
+        write (msg, 910) 'DX', 'real'
+        call aafail('LORDIS', 1, msg)
+      endif
+      call tbcol(lcotab, 'DY', iform3, ibias3)
+      if (iform3 .lt. 3  .or.  iform3 .gt. 4) then
+        write (msg, 910) 'DY', 'real'
+        call aafail('LORDIS', 1, msg)
+      endif
+      call tbcol(lcotab, 'STATUS', iform4, ibias4)
+      if (iform4 .lt. 1  .or.  iform4 .gt. 2) then
+        write (msg, 910) 'STATUS', 'integer'
+        call aafail('LORDIS', 1, msg)
+      endif
+      if (error) go to 800
+ 
+*---- Set all monitor to inactive status and clear dispersion.
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        call sbyt(0, iq(lccom), 5, 2)
+        call uzero(q(lccom+2*mwflt+1), 1, 2*mwflt)
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+*---- Load monitor readings into data structure.
+      nrow = iq(lcotab+mtbrow)
+      do 90 jrow = 1, nrow
+        call tbset(lcotab, jrow, 1, lcobuf)
+        call uhtoc(q(lcobuf+ibias1+1), mcwrd, rednam, mcnam)
+ 
+*---- Search MICADO tables for monitor.
+        lccom = lq(lcseq-msmon)
+   20   if (lccom .ne. 0) then
+          call ucopy(q(lccom+1), xcm, 4*mwflt)
+          idir = iq(lq(lcseq-msdir)+iq(lccom-5))
+          call diname(ldbnk, idir, monnam)
+ 
+*---- If same name, store dispersion reading.
+          if (monnam .eq. rednam) then
+            if (iform2 .eq. 3) then
+              dxcm = q(lcobuf+ibias2+1)
+            else
+              call ucopy(q(lcobuf+ibias2+1), dxcm, mwflt)
+            endif
+            if (iform3 .eq. 3) then
+              dycm = q(lcobuf+ibias3+1)
+            else
+              call ucopy(q(lcobuf+ibias3+1), dycm, mwflt)
+            endif
+ 
+*---- Activate monitor for orbit and store data.
+            istat = iq(lcobuf+ibias4+1)
+            if (istat .eq. 0) then
+              call sbyt(iq(lccom), iq(lccom), 5, 2)
+              call ucopy(xcm, q(lccom+1), 4*mwflt)
+            endif
+            go to 90
+          endif
+ 
+*---- Skip to next corrector.
+          lccom = lq(lccom-1)
+          go to 20
+        endif
+ 
+*---- Monitor not found.
+        call utleng(rednam, ileng)
+        msg(1) = 'Monitor "' // rednam(1:ileng)
+     +  // '" not found in beam line.'
+        call aawarn('LORDIS', 1, msg)
+   90 continue
+ 
+*---- Drop table.
+      msg(1) = 'Dispersion readings read on file: ' // filnam
+      call aainfo('LORDIS', 1, msg)
+  800 continue
+      if (lcotab .ne. 0) call tbdrop(lcotab)
+ 
+  910 format('Cannot find column "',a,'" with ',a,' format.')
+ 
+      end
++dk lorkik
+      subroutine lorkik
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Read most recent corrector settings from a TFS file.               *
+* GETKICK command:                                                     *
+*   FILENAME  (string)  TFS file name to be read.                      *
+*   PLANE     (name)    Plane(s) to be read: 'X', 'Y', 'BOTH'.         *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca expgroup
++ca seqflag
++ca seqgroup
++ca vargroup
++ca message
++ca codata
++ca colink
++ca refer
++ca status
++ca tbpara
+      integer ibias1,ibias2,ibias3,idir,iflag,iform1,iform2,iform3,
+     +ileng,iocc,ipos,iunit,jbit,jbyt,jrow,nrow, ibias4,istat,iform4
+      double precision xkick,ykick
+ 
+      character*(mcfil) filnam
+      character*(mcnam) cornam, kiknam, plane, rednam, tabnam
+      integer           ncount(2)
+      character*(mcnam) tmpnam
+      logical           adding, direct
+ 
+      data tabnam       / '*SETTINGS TABLE*' /
+
+      logical           eflag
+
+*---- Check main beam line.
+      call lnchck('LGETKICK', error)
+      if (error) go to 800
+ 
+*---- Retrieve file name.
+      filnam = 'setting'
+      call utgstr(lccmd, 1, 1, filnam)
+ 
+*---- Retrieve plane name.
+      plane = 'BOTH'
+      call utgnam(lccmd, 2, 2, plane)
+ 
+*---- Retrieve increment flag.
+      adding = .false.
+      call utglog(lccmd, 3, 3, adding)
+ 
+*---- Retrieve "direct name" flag
+      direct = .false.
+      call utglog(lccmd, 4, 4, direct)
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 800
+ 
+*---- Read table in TFS format.
+      call flopen(filnam, 'SRFD', 0, 0, iunit, error)
+      if (error) go to 800
+      call tbrtfs(tabnam, iunit)
+      call flname(iunit, filnam)
+      call flclos(iunit, error)
+      if (error) go to 800
+ 
+*---- Check table format.
+      call tbopen(tabnam, 1, lcotab)
+      call tbcol(lcotab, 'STR_NAME', iform1, ibias1)
+      if (iform1 .ne. 5) then
+        write (msg, 910) 'STR_NAME', 'string'
+        call aafail('LORKIK', 1, msg)
+      endif
+      if (plane .eq. 'X') then
+        call tbcol(lcotab, 'DK_N', iform2, ibias2)
+        if (iform2 .lt. 3  .or.  iform2 .gt. 4) then
+          write (msg, 910) 'DK_N', 'real'
+          call aafail('LORKIK', 1, msg)
+        endif
+        iform3 = 0
+      else if (plane .eq. 'Y') then
+        iform2 = 0
+        call tbcol(lcotab, 'DK_N', iform3, ibias3)
+        if (iform3 .lt. 3  .or.  iform3 .gt. 4) then
+          write (msg, 910) 'DK_N', 'real'
+          call aafail('LORKIK', 1, msg)
+        endif
+      else
+        call tbcol(lcotab, 'DK_N_H', iform2, ibias2)
+        if (iform2 .lt. 3  .or.  iform2 .gt. 4) then
+          write (msg, 910) 'DK_N_H', 'real'
+          call aafail('LORKIK', 1, msg)
+        endif
+        call tbcol(lcotab, 'DK_N_V', iform3, ibias3)
+        if (iform3 .lt. 3  .or.  iform3 .gt. 4) then
+          write (msg, 910) 'DK_N_V', 'real'
+          call aafail('LORKIK', 1, msg)
+        endif
+        call tbcol(lcotab, 'STATUS', iform4, ibias4)
+        if (iform4 .lt. 1  .or.  iform4 .gt. 2) then
+        write (msg, 910) 'STATUS', 'integer'
+        call aafail('LORKIK', 1, msg)
+      endif
+      if (error) go to 800
+
+
+      endif
+      if (error) go to 800
+ 
+*---- Set all correctors to zero increment.
+      if (.not. adding) then
+        lccom = lq(lcseq-mscor)
+   10   if (lccom .ne. 0) then
+          if (plane .eq. 'X') then
+            call sbit0(iq(lccom), 3)
+            call uzero(q(lccom+1), 1, mwflt)
+          else if (plane .eq. 'Y') then
+            call sbit0(iq(lccom), 4)
+            call uzero(q(lccom+mwflt+1), 1, mwflt)
+          else
+            call sbyt(0, iq(lccom), 3, 2)
+            call uzero(q(lccom+1), 1, 2*mwflt)
+          endif
+          lccom = lq(lccom-1)
+          go to 10
+        endif
+      endif
+ 
+*---- Drop precomputed maps.
+      newmap = .true.
+ 
+*---- Load corrector settings into data structure.
+      nrow = iq(lcotab+mtbrow)
+      do 90 jrow = 1, nrow
+        call tbset(lcotab, jrow, 1, lcobuf)
+        call uhtoc(q(lcobuf+ibias1+1), mcwrd, rednam, mcnam)
+ 
+*---- Search corrector table for this name.
+        lccom = lq(lcseq-mscor)
+   20   if (lccom .ne. 0) then
+ 
+*---- Fetch corrector name.
+          ipos  = iq(lccom-5)
+          idir  = iq(lq(lcseq-msdir)+ipos)
+          iflag = iq(lq(lcseq-msflg)+ipos)
+          iocc  = jbyt(iflag,mocc1,mocc2)
+          call diname(ldbnk, idir, cornam)
+          lcelm = lq(ldbnk(3)-idir)
+          lcexp = lq(lcelm-3)
+          if (lcexp .eq. 0) then
+            call utocnm(cornam, iocc, kiknam)
+          else if (iq(lcexp-2) .ne. 1  .or.
+     +      iq(lcexp+mxop) .ne. -2  .or.  lq(lcexp-1) .eq. 0) then
+            call utocnm(cornam, iocc, kiknam)
+          else
+            call uhtoc(q(lq(lcexp-1)+mvbank), mcwrd, kiknam, mcnam)
+          endif
+* debug
+*       write(*,*) cornam, kiknam 
+  
+*---- If same name, store settings.
+          if (direct)  then
+            tmpnam = cornam
+          else
+            tmpnam = kiknam
+          endif
+          if (tmpnam .eq. rednam) then
+            call ucopy(q(lccom+1), xcm, 2*mwflt)
+            if (jbit(iq(lccom),1) .ne. 0) then
+              if (iform2 .eq. 3) then
+                xkick = q(lcobuf+ibias2+1)
+              else if (iform2 .eq. 4) then
+                call ucopy(q(lcobuf+ibias2+1), xkick, mwflt)
+              endif
+              xcm = xcm + xkick
+            endif
+            if (jbit(iq(lccom),2) .ne. 0) then
+              if (iform3 .eq. 3) then
+                ykick = q(lcobuf+ibias3+1)
+              else if (iform3 .eq. 4) then
+                call ucopy(q(lcobuf+ibias3+1), ykick, mwflt)
+              endif
+              ycm = ycm + ykick
+            endif
+ 
+*---- Activate corrector, set used, and store data.
+            istat = iq(lcobuf+ibias4+1)
+!            if (istat .eq. 0) then
+!            call lofkik(ipos, istat, ncount, eflag)
+
+            call sbyt(iq(lccom), iq(lccom), 5, 2)
+            call sbyt(iq(lccom), iq(lccom), 3, 2)
+            call ucopy(xcm, q(lccom+1), 2*mwflt)
+!            endif
+
+*  debug
+!            write (*,*) cornam, xkick, ykick,
+!     +      ipos, istat, iq(lccom),iq(lccom),iq(lccom),jbit(iq(lccom),2)
+
+            go to 90
+          endif
+ 
+*---- Skip to next corrector.
+          lccom = lq(lccom-1)
+          go to 20
+        endif
+ 
+*---- Failing to find name in table.
+        call utleng(rednam, ileng)
+        msg(1) = 'Corrector "' // rednam(1:ileng)
+     +  // '" not found in beam line.'
+        call aawarn('LORKIK', 1, msg)
+   90 continue
+ 
+*---- Drop table.
+      msg(1) = 'Kicker settings read on file: ' // filnam
+      call aainfo('LORKIK', 1, msg)
+  800 continue
+      if (lcotab .ne. 0) call tbdrop(lcotab)
+ 
+  910 format('Cannot find column "',a,'" with ',a,' format.')
+ 
+      end
++dk lormon
+      subroutine lormon
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Get closed orbit reading from a TFS file.                          *
+* GETORBIT command:                                                    *
+*   FILENAME  (string)  TFS file name to be read.                      *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca seqflag
++ca seqgroup
++ca message
++ca codata
++ca colink
++ca refer
++ca status
++ca tbpara
+      integer ibias1,ibias2,ibias3,ibias4,idir,iform1,iform2,iform3,
+     +iform4,ileng,istat,iunit,jrow,nrow
+ 
+      character*(mcfil) filnam
+      character*(mcnam) monnam, rednam, tabnam
+ 
+      data tabnam       / '*ORBIT TABLE*' /
+ 
+*---- Check main beam line.
+      call lnchck('LGETORBIT', error)
+      if (error) go to 800
+ 
+*---- Retrieve file name.
+      filnam = 'orbit'
+      call utgstr(lccmd, 1, 1, filnam)
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 800
+ 
+*---- Read table in TFS format.
+      call flopen(filnam, 'SRFD', 0, 0, iunit, error)
+      if (error) go to 800
+      call tbrtfs(tabnam, iunit)
+      call flname(iunit, filnam)
+      call flclos(iunit, error)
+      if (error) go to 800
+ 
+*---- Check table format.
+      call tbopen(tabnam, 1, lcotab)
+      call tbcol(lcotab, 'PUNAME', iform1, ibias1)
+      if (iform1 .ne. 5) then
+        write (msg, 910) 'PUNAME', 'string'
+        call aafail('LORMON', 1, msg)
+      endif
+      call tbcol(lcotab, 'X', iform2, ibias2)
+      if (iform2 .lt. 3  .or.  iform2 .gt. 4) then
+        write (msg, 910) 'X', 'real'
+        call aafail('LORMON', 1, msg)
+      endif
+      call tbcol(lcotab, 'Y', iform3, ibias3)
+      if (iform3 .lt. 3  .or.  iform3 .gt. 4) then
+        write (msg, 910) 'Y', 'real'
+        call aafail('LORMON', 1, msg)
+      endif
+      call tbcol(lcotab, 'STATUS', iform4, ibias4)
+      if (iform4 .lt. 1  .or.  iform4 .gt. 2) then
+        write (msg, 910) 'STATUS', 'integer'
+        call aafail('LORMON', 1, msg)
+      endif
+      if (error) go to 800
+ 
+*---- Set all monitor to inactive status and clear orbit.
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        call sbyt(0, iq(lccom), 3, 2)
+        call uzero(q(lccom+1), 1, 2*mwflt)
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+*---- Load monitor readings into data structure.
+      nrow = iq(lcotab+mtbrow)
+      do 90 jrow = 1, nrow
+        call tbset(lcotab, jrow, 1, lcobuf)
+        call uhtoc(q(lcobuf+ibias1+1), mcwrd, rednam, mcnam)
+ 
+*---- Search MICADO tables for monitor.
+        lccom = lq(lcseq-msmon)
+   20   if (lccom .ne. 0) then
+          idir = iq(lq(lcseq-msdir)+iq(lccom-5))
+          call diname(ldbnk, idir, monnam)
+ 
+*---- If same name, store orbit reading.
+          if (monnam .eq. rednam) then
+            if (iform2 .eq. 3) then
+              xcm = q(lcobuf+ibias2+1) / 1000.0
+            else
+              call ucopy(q(lcobuf+ibias2+1), xcm, mwflt)
+              xcm = xcm / 1000.0
+            endif
+            if (iform3 .eq. 3) then
+              ycm = q(lcobuf+ibias3+1) / 1000.0
+            else
+              call ucopy(q(lcobuf+ibias3+1), ycm, mwflt)
+              ycm = ycm / 1000.0
+            endif
+ 
+*---- Activate monitor for dispersion and store data.
+            istat = iq(lcobuf+ibias4+1)
+            if (istat .eq. 0) then
+              call sbyt(iq(lccom), iq(lccom), 3, 2)
+              call ucopy(xcm, q(lccom+1), 2*mwflt)
+            endif
+            go to 90
+          endif
+ 
+*---- Skip to next corrector.
+          lccom = lq(lccom-1)
+          go to 20
+        endif
+ 
+*---- Monitor not found.
+        call utleng(rednam, ileng)
+        msg(1) = 'Monitor "' // rednam(1:ileng)
+     +    // '" not found in beam line.'
+        call aawarn('LORMON', 1, msg)
+   90 continue
+ 
+*---- Drop table.
+      msg(1) = 'Monitor readings read on file: ' // filnam
+      call aainfo('LORMON', 1, msg)
+  800 continue
+      if (lcotab .ne. 0) call tbdrop(lcotab)
+ 
+  910 format('Cannot find column "',a,'" with ',a,' format.')
+ 
+      end
++dk loskik
+      subroutine loskik(jpl, set)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Change corrector settings for one plane.                           *
+* Input:                                                               *
+*   JPL       (integer) 1 = horizontal, 2 = vertical.                  *
+*   SET       (real)    Array of changes.                              *
+*----------------------------------------------------------------------*
++ca aparam
+      integer jbit,jpl,nc
+      double precision set
+      dimension         set(*)
++ca memdum
++ca seqgroup
++ca codata
++ca option
++ca refer
++ca status
+
+*---- Set corrector increments.
+      nc = 0
+      lccom = lq(lcseq-mscor)
+   10 if (lccom .ne. 0) then
+        if (jbit(iq(lccom),jpl+4) .ne. 0) then
+          call ucopy(q(lccom+1), xcm, 2*mwflt)
+          nc = nc + 1
+          if (jpl .eq. 1) then
+            xcm = xcm - set(nc)
+          else
+            ycm = ycm - set(nc)
+          endif
+          call sbit1(iq(lccom),jpl+2)
+          call ucopy(xcm, q(lccom+1), 2*mwflt)
+        endif
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+ 
+*---- Drop precomputed maps.
+      if (lcseq .ne. 0) then
+        if (lq(lcseq-msmap) .ne. 0) then
+          if (debug) then
+            call aainfo('LOSKIK', 1,
+     +      'Dropping TRANSPORT map for main beam line.')
+          endif
+          call mzdrop(0, lq(lcseq-msmap), 'L')
+        endif
+        if (lq(lcseq-mslie) .ne. 0) then
+          if (debug) then
+            call aainfo('LOSKIK', 1,
+     +      'Dropping Lie algebraic map for main beam line.')
+          endif
+          call mzdrop(0, lq(lcseq-mslie), 'L')
+        endif
+      endif
+ 
+      end
++dk lotble
+      subroutine lotble(eflag)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Set up table of all correctors and monitors in the machine.        *
+*   Reference optics ignores imperfections, but keeps radiation.       *
+* Output:                                                              *
+*   EFLAG     (logical) Error flag.                                    *
+*----------------------------------------------------------------------*
+* change jzemella 2014-04-28                                           *
+*                 same as cotble but                                   *
+*                      twbtin removed                                  *
+*                                                                      *
+*----------------------------------------------------------------------*
++ca aparam
+      integer i,iflag,ipos,isp,jbyt,mcom,nd,nl
+      double precision denx,deny,el,el2,one,ta,tb,two,twopi,zero
+      logical           eflag
++ca memdum
++ca bankhead
++ca cmdgroup
++ca elmgroup
++ca seqflag
++ca seqgroup
++ca beam
++ca codata
++ca colink
++ca mapelm
++ca optic0
++ca optic1
++ca refer
++ca stflag
+
++ca pi
+      parameter         (twopi = 2.0d0 * pi)
+      parameter         (zero  = 0.0d0, one = 1.0d0, two = 2.0d0)
+      parameter         (mcom  = 9 * mwflt)
+ 
+      logical           dosave(maxdof), fmap
+
+*---- add jzemella 2014-06-25 reset energy
+*      integer          flagM
+*      double precision reSum,teSum,re12,betxIn,muxIn,enIn
+*      dimension        reSum(6,6), teSum(6,6,6)
+      double precision ener_st,fre,f,detl
+      dimension         fre(6,6)   ! for energy scaling
+      ener_st=en0
+
+
+*---- Set to ignore all effects but cavities and radiation.
+      do 10 i = 1, maxdof
+        dosave(i) = doflag(i)
+        doflag(i) = .false.
+   10 continue
+ 
+*---- The flags have changed, drop precomputed maps.
+      call aapdrp
+ 
+*---- Test for presence of corrector and monitor table.
+      eflag = .false.
+      nd = 2 * mwflt + 4
+      if (lq(lcseq-mscom) .ne. 0) then
+        lscom = lq(lcseq-mscom)
+        call ncopy(iq(lscom+1), ncor, 2)
+        call ncopy(iq(lscom+3), nmon, 2)
+        call ucopy(q(lscom+5), halfqx, 2*mwflt)
+        go to 800
+      endif
+      call aainfo('LOTBLE', 1,
+     +            'Building tables for MICADO algorithm.')
+ 
+      
+*---- Initial conditions for ideal lattice functions.
+      call tmrefe(lcseq)
+      if (iq(lcseq+msym) .ne. 0) call tmmksm(.false.)
+*     change jzemella 2014-04-28
+*      call twbtin(lcseq, .false., eflag)
+      if (eflag) go to 800
+      halfqx = atan2(sinmux,cosmux) / two
+      halfqy = atan2(sinmuy,cosmuy) / two
+ 
+*---- Initialize.
+      ncor(1) = 0
+      ncor(2) = 0
+      nmon(1) = 0
+      nmon(2) = 0
+ 
+*---- Copy initial optical functions.
+      betx = betx0
+      alfx = alfx0
+      amux = zero
+      bety = bety0
+      alfy = alfy0
+      amuy = zero
+      call ucopy(disp0, disp, 6*mwflt)
+
+*---- change jzemella 2014-06-24
+      en0=ener_st
+      ener1=en0 
+
+*---- Book pointer bank.
+      nl = iq(lsdir-1)
+      lcocor = 0
+      lcomon = 0
+      lcoelm = 0
+      call mzbook(2, lscom, lcseq, -mscom, 'COTB', nl, nl, nd, 2, 0)
+ 
+*---- Loop on complete working beam line.
+      suml = 0.0
+      lcali = 0
+      lcfld = 0
+      do 90 ipos = 1, nl
+        iflag = iq(lq(lcseq-msflg)+ipos)
+        lcelm = lq(ldbnk(3)-iq(lq(lcseq-msdir)+ipos))
+
+
+*---- Element: find transfer matrix.
+        if (jbyt(iflag,1,mcode) .eq. 1) then
+          lccom = 0
+          call tmmap(.false., .false., orbit, fmap, el, ek, re, te)
+          isp = iq(lcelm+mbsp)
+          akl = 0.0
+      
+*---- jzemella: scale by square root of the determinant of the
+*     longitudinal 2x2 part of the R-matrix (TOR/MDW)
+      detl = re(5,5)*re(6,6) - re(5,6)*re(6,5)
+      f = one / sqrt(detl)
+      call m66scl(f, re, fre)
+
+*      if ( flagM .eq. 1 ) then
+*         call tmcat(.false.,re,te,reSum,teSum,reSum,teSum)
+*      endif
+
+*---- Quadrupole or thin multipole.
+          if (isp .eq. 5  .or.  isp .eq. 8) then
+            call mzbook(0, lccom, lscom, -ipos, 'DELM', 2, 0,
+     +                  mcom, mreal, 0)
+            iq(lccom-5) = ipos
+            lq(lccom-2) = lcelm
+            if (lcoelm .ne. 0) then
+              lq(lcoelm-1) = lccom
+            else
+              lq(lcseq-mselm) = lccom
+            endif
+            lcoelm = lccom
+            xcm   = 0.0
+            ycm   = 0.0
+ 
+*---- Quadrupole: Interpolate functions at centre
+*     (no need for dispersion).
+* jzemella 2014-07-10: change re -> fre
+            if (isp .eq. 5) then
+              call ucopy(q(lcelm+melen), el, mwflt)
+              el2    = el / 2.
+              scm    = suml + el2
+              tb     = (fre(1,1) + one) * betx - fre(1,2) * alfx
+              denx   = fre(1,1) + fre(2,2) + two
+              betxcm = (tb**2 + fre(1,2)**2) / (denx * betx)
+              amuxcm = amux + atan2(fre(1,2), tb)
+              tb     = (fre(3,3) + one) * bety - fre(3,4) * alfy
+              deny   = fre(3,3) + fre(4,4) + two
+              betycm = (tb**2 + fre(3,4)**2) / (deny * bety)
+              amuycm = amuy + atan2(fre(3,4), tb)
+ 
+*---- Multipole.
+            else
+              scm    = suml
+              betxcm = betx
+              betycm = bety
+              amuxcm = amux
+              amuycm = amuy
+              dxcm   = disp(1)
+              dycm   = disp(3)
+            endif
+            call ucopy(xcm, q(lccom+1), mcom)
+ 
+*---- Sextupole.
+          else if (isp .eq. 6) then
+            call mzbook(0, lccom, lscom, -ipos, 'DELM', 2, 0,
+     +                  mcom, mreal, 0)
+            iq(lccom-5) = ipos
+            lq(lccom-2) = lcelm
+            if (lcoelm .ne. 0) then
+              lq(lcoelm-1) = lccom
+            else
+              lq(lcseq-mselm) = lccom
+            endif
+            lcoelm = lccom
+            xcm   = 0.0
+            ycm   = 0.0
+ 
+*---- Interpolate functions at centre.
+            call ucopy(q(lcelm+melen), el, mwflt)
+            el2    = el / 2.
+            scm    = suml + el2
+            betxcm = ((betx - el2 * alfx)**2 + el2**2) / betx
+            betycm = ((bety - el2 * alfy)**2 + el2**2) / bety
+            amuxcm = amux + atan2(el2, betx - el2 * alfx)
+            amuycm = amuy + atan2(el2, bety - el2 * alfy)
+            dxcm   = disp(1) + el2 * disp(2)
+            dycm   = disp(3) + el2 * disp(4)
+            call ucopy(xcm, q(lccom+1), mcom)
+ 
+*---- Corrector or monitor?
+          else if (isp .ge. 14  .and.  isp .le. 19) then
+            call ucopy(q(lcelm+melen), el, mwflt)
+            el2    = el / two
+            scm    = suml + el2
+            xcm    = 0.0
+            ycm    = 0.0
+            dxcm   = 0.0
+            dycm   = 0.0
+            betxcm = ((betx - el2 * alfx)**2 + el2**2) / betx
+            betycm = ((bety - el2 * alfy)**2 + el2**2) / bety
+            amuxcm = amux + atan2(el2, betx - el2 * alfx)
+            amuycm = amuy + atan2(el2, bety - el2 * alfy)
+
+*---- Element is corrector (ISP = 14 ... 16).
+            if (isp .le. 16) then
+              call mzbook(0, lccom, lscom, -ipos, 'DCOR', 1, 0,
+     +                    mcom, mreal, 0)
+              iq(lccom-5) = ipos
+              if (lcocor .ne. 0) then
+                lq(lcocor-1) = lccom
+              else
+                lq(lcseq-mscor) = lccom
+              endif
+              lcocor = lccom
+              if (isp .le. 15) then
+                ncor(1) = ncor(1) + 1
+                call sbit1(iq(lccom), 1)
+              endif
+              if (isp .ge. 15) then
+                ncor(2) = ncor(2) + 1
+                call sbit1(iq(lccom), 2)
+              endif
+ 
+*---- Set corrector active and copy data.
+              call sbyt(iq(lccom), iq(lccom), 5, 2)
+              call ucopy(xcm, q(lccom+1), mcom)
+*            if ( flagM .eq. 0 ) then 
+*                betxIn=betxcm
+*                muxIn=amuxcm
+*                enIn=enercm
+*            endif
+
+*            write (*,910) 'Corrector:',suml+el/2,betx,alfx,bety,alfy
+*            flagM=1
+*  910 format(a11, f10.3 ,f10.3 ,f10.3, f10.3, f10.3)
+*  910 format(a11, f10.5, f10.5,f10.5 )
+
+*---- Element is monitor (ISP = 17 ... 19).
+            else
+              call mzbook(0, lccom, lscom, -ipos, 'DMON', 1, 0,
+     +                    mcom, mreal, 0)
+              iq(lccom-5) = ipos
+              if (lcomon .ne. 0) then
+                lq(lcomon-1) = lccom
+              else
+                lq(lcseq-msmon) = lccom
+              endif
+              lcomon = lccom
+              if (isp .le. 18) then
+                nmon(1) = nmon(1) + 1
+                call sbit1(iq(lccom), 1)
+              endif
+              if (isp .ge. 18) then
+                nmon(2) = nmon(2) + 1
+                call sbit1(iq(lccom), 2)
+              endif
+            
+*---- Set monitor active for orbit and dispersion and copy data.
+              call sbyt(iq(lccom), iq(lccom), 3, 2)
+              call sbyt(iq(lccom), iq(lccom), 5, 2)
+              call ucopy(xcm, q(lccom+1), mcom)
+            endif
+          endif
+ 
+*---- Advance through element.
+* jzemella 2014-07-10: change re -> fre
+          if (fmap) then
+            tb   = fre(1,1)*betx - fre(1,2)*alfx
+            ta   = fre(2,1)*betx - fre(2,2)*alfx
+            alfx = - (tb*ta + fre(1,2)*fre(2,2)) / betx
+            betx = (tb**2 + fre(1,2)**2) / betx
+            amux = amux + atan2(fre(1,2),tb)
+            tb   = fre(3,3)*bety - fre(3,4)*alfy
+            ta   = fre(4,3)*bety - fre(4,4)*alfy
+            alfy = - (tb*ta + fre(3,4)*fre(4,4)) / bety
+            bety = (tb**2 + fre(3,4)**2) / bety
+            amuy = amuy + atan2(fre(3,4),tb)
+            call m66byv(re, disp, disp)
+            suml = suml + el
+          endif
+        endif
+   90 continue
+      call ncopy(ncor, iq(lscom+1), 2)
+      call ncopy(nmon, iq(lscom+3), 2)
+      call ucopy(halfqx, q(lscom+5), 2*mwflt)
+ 
+*---- Restore status flags.
+  800 continue
+      do 810 i = 1, maxdof
+        doflag(i) = dosave(i)
+  810 continue
+      dokick = .true.
+ 
+*---- The flags have changed, drop precomputed maps.
+      call aapdrp
+ 
+      end
++dk loukik
+      subroutine loukik
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Activate/deactivate selected correctors.                           *
+* USEKICK command:                                                     *
+*   STATUS    (logical) Flag to activate or deactivate.                *
+*   MODE      (name)    May be ALL, USED, UNUSED, or blank.            *
+*   RANGE     (range)   Range to limit correctors to be changed.       *
+*   CLASS     (name)    Class of elements to be affected in RANGE.     *
+*   PATTERN   (string)  Regular expression to limit choice.            *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca bankhead
++ca cmdgroup
++ca datatype
++ca seqgroup
++ca message
++ca range
++ca refer
++ca status
+      integer imode,istat,jbit,jpl,l,mclass,mmode,mpatt,mrange,mstat
+ 
+      parameter         (mstat  = 1, mmode  = 2)
+      parameter         (mrange = 3, mclass = 4, mpatt  = 5)
+
+* change jzemella 2014-05-04
+      external          lofkik
+*      external          cofkik
+      character*(mcnam) mode, dict(4), class
+      character*(mcstr) patt
+      character*1       plane(2)
+      integer           ncount(2)
+      logical           done, status
+ 
+      data dict         / 'ALL', 'USED', 'UNUSED', ' ' /
+      data plane        / 'X', 'Y' /
+ 
+*---- Check main beam line.
+      call lnchck('LOUKIK', error)
+      if (error) go to 9999
+ 
+*---- Get data for range.
+      call utbeam(lcseq, irg1, irg2, symm, nsup, linnam, rngnam)
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 9999
+ 
+*---- Fetch option flags.
+      status = .false.
+      mode = ' '
+      call utglog(lccmd, mstat, mstat, status)
+      call utgnam(lccmd, mmode, mmode, mode)
+ 
+*---- Decode MODE attribute.
+      call utlook(mode, dict, 4, imode)
+      if (imode .eq. 0) then
+        call utleng(mode, l)
+        call aawarn('LOUKIK', 1,
+     +    'Unknown value "MODE = ' // mode(1:l) // '" ignored.')
+      endif
+ 
+*---- Encode flags to arguments for COFKIK.
+      istat = 0
+      if (status) istat = 1
+ 
+*---- Clear counts of correctors affected.
+      ncount(1) = 0
+      ncount(2) = 0
+ 
+*---- "MODE=ALL" affects all correctors for this plane.
+      if (imode .eq. 1) then
+        do 40 jpl = 1, 2
+          lccom  = lq(lcseq-mscor)
+   30     if (lccom .ne. 0) then
+            if (jbit(iq(lccom),jpl) .ne. 0) then
+              call sbit(istat, iq(lccom), jpl+4)
+              ncount(jpl) = ncount(jpl) + 1
+            endif
+            lccom = lq(lccom-1)
+            go to 30
+          endif
+   40   continue
+ 
+*---- "MODE=USED" option affects all correctors used for this plane.
+      else if (imode .eq. 2) then
+        do 60 jpl = 1, 2
+          lccom = lq(lcseq-mscor)
+   50     if (lccom .ne. 0) then
+            if (jbit(iq(lccom),jpl)   .ne. 0  .and.
+     +          jbit(iq(lccom),jpl+2) .ne. 0) then
+              call sbit(istat, iq(lccom), jpl+4)
+              ncount(jpl) = ncount(jpl) + 1
+            endif
+            lccom = lq(lccom-1)
+            go to 50
+          endif
+   60   continue
+ 
+*---- "MODE=UNUSED" affects all correctors not used for this plane.
+      else if (imode .eq. 3) then
+        do 80 jpl = 1, 2
+          lccom = lq(lcseq-mscor)
+   70     if (lccom .ne. 0) then
+            if (jbit(iq(lccom), jpl)   .ne. 0  .and.
+     +          jbit(iq(lccom), jpl+2) .eq. 0) then
+              call sbit(istat, iq(lccom), jpl+4)
+              ncount(jpl) = ncount(jpl) + 1
+            endif
+            lccom = lq(lccom-1)
+            go to 70
+          endif
+   80   continue
+ 
+*---- Use RANGE, CLASS and PATTERN.
+      else
+        class = ' '
+        patt  = ' '
+        call utgnam(lccmd, mclass, mclass, class)
+        call utgstr(lccmd, mpatt,  mpatt,  patt)
+        lcatt = lq(lccmd-mrange)
+* change jzemella 2014-05-04
+        call ensrng(lcatt, class, patt, lofkik, istat, ncount, done)
+*        call ensrng(lcatt, class, patt, cofkik, istat, ncount, done)
+      endif
+ 
+*---- Write message on number of correctors affected.
+      do 120 jpl = 1, 2
+        if (status) then
+          write (msg(jpl), 910) ncount(jpl), plane(jpl)
+        else
+          write (msg(jpl), 920) ncount(jpl), plane(jpl)
+        endif
+  120 continue
+      call aainfo('LOUKIK', 2, msg)
+ 
+  910 format(i8,' corrector(s) activated for plane ',a1,'.')
+  920 format(i8,' corrector(s) deactivated for plane ',a1,'.')
+ 
+ 9999 end
+      subroutine loumon
++dk loumon
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Activate/deactivate selected monitors.                             *
+* USEMONITOR command:                                                  *
+*   STATUS    (logical) Flag to activate or deactivate.                *
+*   MODE      (name)    May be ALL or blank.                           *
+*   RANGE     (range)   Range to limit monitors to be changed.         *
+*   CLASS     (name)    Class of elements to be affected in RANGE.     *
+*   PATTERN   (string)  Regular expression to limit choice.            *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca bankhead
++ca cmdgroup
++ca datatype
++ca seqgroup
++ca message
++ca range
++ca refer
++ca status
+      integer imode,istat,jbit,jpl,l,mclass,mmode,mpatt,mrange,mstat
+ 
+      parameter         (mstat  = 1, mmode  = 2)
+      parameter         (mrange = 3, mclass = 4, mpatt  = 5)
+ 
+* change jzemella 2014-05-04
+      external          lofmon
+*      external          cofmon
+      character*(mcnam) mode, dict(2), class
+      character*(mcstr) patt
+      character*1       plane(2)
+      integer           ncount(2)
+      logical           done, status
+ 
+      data dict         / 'ALL', ' ' /
+      data plane        / 'X', 'Y' /
+ 
+*---- Check main beam line.
+      call lnchck('LOUMON', error)
+      if (error) go to 9999
+ 
+*---- Get data for range.
+      call utbeam(lcseq, irg1, irg2, symm, nsup, linnam, rngnam)
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 9999
+ 
+*---- Fetch options.
+      status = .false.
+      mode = ' '
+      call utglog(lccmd, mstat, mstat, status)
+      call utgnam(lccmd, mmode, mmode, mode)
+ 
+*---- Decode MODE attribute.
+      call utlook(mode, dict, 2, imode)
+      if (imode .eq. 0) then
+        call utleng(mode, l)
+        call aawarn('LOUKIK', 1,
+     +    'Unknown value "MODE = ' // mode(1:l) // '" ignored.')
+      endif
+ 
+*---- Encode flags to arguments for COFMON.
+      istat = 0
+      if (status) istat = 1
+ 
+*---- Clear counts of monitors affected.
+      ncount(1) = 0
+      ncount(2) = 0
+ 
+*---- "MODE=ALL" affects all monitors for this plane.
+      if (imode .eq. 1) then
+        do 40 jpl = 1, 2
+          lccom  = lq(lcseq-msmon)
+   30     if (lccom .ne. 0) then
+            if (jbit(iq(lccom),jpl) .ne. 0) then
+              call sbit(istat, iq(lccom), jpl+2)
+              call sbit(istat, iq(lccom), jpl+4)
+              ncount(jpl) = ncount(jpl) + 1
+            endif
+            lccom = lq(lccom-1)
+            go to 30
+          endif
+   40   continue
+ 
+*---- Use RANGE, CLASS and PATTERN.
+      else
+        class = ' '
+        patt  = ' '
+        call utgnam(lccmd, mclass, mclass, class)
+        call utgstr(lccmd, mpatt,  mpatt,  patt)
+        lcatt = lq(lccmd-mrange)
+* change jzemella 2014-05-04
+        call ensrng(lcatt, class, patt, lofmon, istat, ncount, done)
+*        call ensrng(lcatt, class, patt, cofmon, istat, ncount, done)
+      endif
+ 
+*---- Write message on number of  monitors affected.
+      do 90 jpl = 1, 2
+        if (status) then
+          write (msg(jpl), 910) ncount(jpl), plane(jpl)
+        else
+          write (msg(jpl), 920) ncount(jpl), plane(jpl)
+        endif
+   90 continue
+      call aainfo('LOUMON', 2, msg)
+ 
+  910 format(i8,' monitor(s) activated for plane ',a,'.')
+  920 format(i8,' monitor(s) deactivated for plane ',a,'.')
+ 
+ 9999 end
++dk lowdis
+      subroutine lowdis
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Find closed orbit and write a TFS table of dispersion readings.    *
+* PUTDISP command:                                                     *
+*   FILENAME  (string)  TFS file name to be written.                   *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca seqgroup
++ca message
++ca codata
++ca colink
++ca mchpar
++ca option
++ca refer
++ca status
+      integer idir,iunit,jbit,jrow,mcol,ncol,nrow
+      double precision zero
+ 
+      parameter         (mcol = 4, zero = 0.0d0)
+      character*(mcfil) filnam
+      character*(mcnam) monnam, tabnam, cnam(mcol)
+      integer           icfrm(mcol)
+ 
+      data cnam         / 'PUNAME', 'DX', 'DY', 'STATUS' /
+      data tabnam       / '*DISP TABLE*' /
+
+*---- Check main beam line.
+      call lnchck('LPUTDISP', error)
+      if (error) go to 9999
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 9999
+ 
+*---- Find closed orbit and monitor readings.
+* change jzemella 2014-04-28
+*      call twfill(ltwbet)
+*      call ucopy(coest, orbit0, 6*mwflt) 
+*      call tmfrst(lcseq, error)
+*      call tmturn(lcseq, zero, error)
+      if (error) go to 9999
+ 
+*---- Fill in monitor readings and dispersion.
+      call lofill
+      if (error) go to 9999
+ 
+*---- Retrieve file name.
+      filnam = 'dispersion'
+      call utgstr(lccmd, 1, 1, filnam)
+      if (filnam .eq. ' ') go to 9999
+ 
+*---- Build internal table.
+      nrow  = 0
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        nrow  = nrow + 1
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+      lccom = lq(lcseq-msmon)
+      ncol = mcol
+      icfrm(1) = 5
+      icfrm(2) = 3
+      if (double) icfrm(2) = mreal
+      icfrm(3) = icfrm(2)
+      icfrm(4) = 1
+      call tbcrea(tabnam, 1, nrow, ncol, cnam, icfrm, 1, lcotab)
+      call tbpdsc(lcotab, 'TYPE', 5, 0, zero, 'DISPERSION')
+      do 90 jrow = 1, nrow
+        call tbset(lcotab, jrow, 3, lcobuf)
+        call ucopy(q(lccom+1), xcm, iq(lccom-1))
+        idir = iq(lq(lcseq-msdir)+iq(lccom-5))
+        call diname(ldbnk, idir, monnam)
+        call uctoh(monnam, iq(lcobuf+1), mcwrd, mcnam)
+        if (jbit(iq(lccom),5) .eq. 0) dxcm = 0.0
+        if (jbit(iq(lccom),6) .eq. 0) dycm = 0.0
+        if (double) then
+          call ucopy(dxcm, q(lcobuf+mwnam+1), 2*mwflt)
+          iq(lcobuf+mwnam+2*mwflt+1) = 0
+        else
+          q(lcobuf+mwnam+1) = dxcm
+          q(lcobuf+mwnam+2) = dycm
+          iq(lcobuf+mwnam+3) = 0
+        endif
+        lccom = lq(lccom-1)
+   90 continue
+      call tbclos(lcotab)
+ 
+*---- Write table in TFS format.
+      call flopen(filnam, 'SWFD', 0, 0, iunit, error)
+      if (.not. error) then
+        call tbwtfs(tabnam, iunit)
+        call flname(iunit, filnam)
+        call flclos(iunit, error)
+        if (.not. error) then
+          msg(1) = 'Dispersion readings written on file: ' // filnam
+          call aainfo('LOWDIS', 1, msg)
+        endif
+      endif
+      call tbopen(tabnam, 0, lcotab)
+      call tbdrop(lcotab)
+ 
+ 9999 end
++dk lowkik
+      subroutine lowkik
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Write most recent corrector settings to a TFS file.                *
+* PUTKICK command:                                                     *
+*   FILENAME  (string)  TFS file name to be written.                   *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca expgroup
++ca seqflag
++ca seqgroup
++ca vargroup
++ca message
++ca codata
++ca colink
++ca option
++ca refer
++ca status
+      integer idir,iflag,ileng,iocc,ipos,iunit,jbit,jbyt,jpl,jrow,ncol,
+     +nrow
+      double precision zero
+ 
+      character*(mcfil) filnam
+      character*(mcnam) cornam, kiknam, tabnam, cnam(4)
+      character*(mcnam) tmpnam
+      character*(mcnam) plane, pnam(3)
+      integer           icfrm(4)
+      logical direct
+ 
+      data pnam         / 'X', 'Y', 'BOTH' /
+      data tabnam       / '*SETTINGS TABLE*' /
+ 
+*---- Check main beam line.
+      call lnchck('LPUTKICK', error)
+      if (error) go to 9999
+ 
+*---- Retrieve file name.
+      filnam = 'setting'
+      call utgstr(lccmd, 1, 1, filnam)
+ 
+*---- Retrieve desired plane.
+      plane = 'BOTH'
+      call utgnam(lccmd, 2, 2, plane)
+      call utleng(plane, ileng)
+      call utlook(plane(1:ileng), pnam, 3, jpl)
+      if (jpl .eq. 0) then
+        call aawarn('LOWKIK', 1, 'Unknown plane code "' //
+     +    plane(1:ileng) // '", "BOTH" assumed.')
+        jpl = 3
+      endif
+ 
+*---- Retrieve "direct name" flag
+      direct = .false.
+      call utglog(lccmd, 3, 3, direct)
+ 
+*---- Check presence of corrector and monitor table.
+      if (lq(lcseq-mscom) .eq. 0) then
+        call aawarn('LOWKIK', 1, 'Kicker settings not yet available.')
+ 
+*---- Build internal table.
+      else
+        nrow  = 0
+        lccom = lq(lcseq-mscor)
+   10   if (lccom .ne. 0) then
+          nrow  = nrow + 1
+          lccom = lq(lccom-1)
+          go to 10
+        endif
+ 
+        cnam(1) = 'STR_NAME'
+        icfrm(1) = 5
+        icfrm(2) = 3
+        if (double) icfrm(2) = mreal
+        if (jpl .eq. 3) then
+          cnam(2) = 'DK_N_H'
+          cnam(3) = 'DK_N_V'
+          ncol = 3
+          icfrm(3) = icfrm(2)
+
+! jzemella
+          cnam(4) = 'STATUS'
+          ncol=4
+          icfrm(4) = 1
+
+        else
+          cnam(2) = 'DK_N'
+          ncol = 2
+        endif
+        call tbcrea(tabnam, 1, nrow, ncol, cnam, icfrm, 1, lcotab)
+        if (jpl .eq. 1) then
+          call tbpdsc(lcotab, 'TYPE', 5, 0, zero, 'H_SETTING')
+        else if (jpl .eq. 2) then
+          call tbpdsc(lcotab, 'TYPE', 5, 0, zero, 'V_SETTING')
+        else
+          call tbpdsc(lcotab, 'TYPE', 5, 0, zero, 'SETTING')
+        endif
+ 
+*---- Loop on all correctors.
+        lccom = lq(lcseq-mscor)
+        do 90 jrow = 1, nrow
+          call ucopy(q(lccom+1), xcm, iq(lccom-1))
+          if (jpl .eq. 2  .or.  jbit(iq(lccom),3) .eq. 0) xcm = 0.0
+          if (jpl .eq. 1  .or.  jbit(iq(lccom),4) .eq. 0) ycm = 0.0
+ 
+*---- If non-zero corrector strength, build buffer.
+          if (xcm .ne. 0.0  .or.  ycm .ne. 0.0) then
+            ipos  = iq(lccom-5)
+            idir  = iq(lq(lcseq-msdir)+ipos)
+            iflag = iq(lq(lcseq-msflg)+ipos)
+            iocc  = jbyt(iflag,mocc1,mocc2)
+            call diname(ldbnk, idir, cornam)
+            lcelm = lq(ldbnk(3)-idir)
+            lcexp = lq(lcelm-3)
+            if (lcexp .eq. 0) then
+              call utocnm(cornam, iocc, kiknam)
+            else if (iq(lcexp-2) .ne. 1  .or.
+     +        iq(lcexp+mxop) .ne. -2  .or.  lq(lcexp-1) .eq. 0) then
+              call utocnm(cornam, iocc, kiknam)
+            else
+              call uhtoc(q(lq(lcexp-1)+mvbank), mcwrd, kiknam, mcnam)
+            endif
+ 
+*---- Store to table.
+            call tbset(lcotab, jrow, 3, lcobuf)
+            if (direct) then
+              tmpnam = cornam
+            else
+              tmpnam = kiknam
+            endif
+            call uctoh(tmpnam, iq(lcobuf+1), mcwrd, mcnam)
+            if (jpl .eq. 1) then
+              if (double) then
+                call ucopy(xcm, q(lcobuf+mwnam+1), mwflt)
+              else
+                q(lcobuf+mwnam+1) = xcm
+              endif
+            else if (jpl .eq. 2) then
+              if (double) then
+                call ucopy(ycm, q(lcobuf+mwnam+1), mwflt)
+              else
+                q(lcobuf+mwnam+1) = ycm
+              endif
+            else
+              if (double) then
+                call ucopy(xcm, q(lcobuf+mwnam+1), 2*mwflt)
+              else
+                q(lcobuf+mwnam+1) = xcm
+                q(lcobuf+mwnam+2) = ycm
+              endif
+            endif
+          endif
+          lccom = lq(lccom-1)
+   90   continue
+        call tbclos(lcotab)
+ 
+*---- Write table in TFS format.
+        call flopen(filnam, 'SWFD', 0, 0, iunit, error)
+        if (.not. error) then
+          call tbwtfs(tabnam, iunit)
+          call flname(iunit, filnam)
+          call flclos(iunit, error)
+          if (.not. error) then
+            msg(1) = 'Kicker settings written on file: ' // filnam
+            call aainfo('LOWKIK', 1, msg)
+          endif
+        endif
+ 
+*---- Drop table.
+        call tbopen(tabnam, 0, lcotab)
+        call tbdrop(lcotab)
+      endif
+ 
+ 9999 end
++dk lowmon
+      subroutine lowmon
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   Find closed orbit and write a TFS table of monitor readings.       *
+* PUTORBIT command:                                                    *
+*   FILENAME  (string)  TFS file name to be written.                   *
+*----------------------------------------------------------------------*
++ca aparam
++ca memdum
++ca seqgroup
++ca message
++ca codata
++ca colink
++ca mchpar
++ca option
++ca refer
++ca status
+      integer idir,iunit,jbit,jrow,mcol,ncol,nrow
+      double precision zero
+ 
+      parameter         (mcol = 4, zero = 0.0d0)
+      character*(mcfil) filnam
+      character*(mcnam) monnam, tabnam, cnam(mcol)
+      integer           icfrm(mcol)
+ 
+      data cnam         / 'PUNAME', 'X', 'Y', 'STATUS' /
+      data tabnam       / '*ORBIT TABLE*' /
+ 
+*---- Check main beam line.
+      call lnchck('LPUTORBIT', error)
+      if (error) go to 9999
+ 
+*---- Set up corrector and monitor table.
+      call lotble(error)
+      if (error) go to 9999
+ 
+*---- Find closed orbit and monitor readings.
+* change jzemella 2014-11-13: orbit calculation is switched off 
+*                             has to be done with an seperate twiss call
+
+*      call twfill(ltwbet)
+*      call ucopy(coest, orbit0, 6*mwflt) 
+*      call tmfrst(lcseq, error)
+*      call twiss
+*      call tmturn(lcseq, zero, error)
+
+      if (error) go to 9999
+ 
+*---- Fill in monitor readings and dispersion.
+      call lofill
+      if (error) go to 9999
+ 
+*---- Retrieve file name.
+      filnam = 'orbit'
+      call utgstr(lccmd, 1, 1, filnam)
+      if (filnam .eq. ' ') go to 9999
+ 
+*---- Build internal table.
+      nrow  = 0
+      lccom = lq(lcseq-msmon)
+   10 if (lccom .ne. 0) then
+        nrow  = nrow + 1
+        lccom = lq(lccom-1)
+        go to 10
+      endif
+      lccom = lq(lcseq-msmon)
+      ncol = mcol
+      icfrm(1) = 5
+      icfrm(2) = 3
+      if (double) icfrm(2) = mreal
+      icfrm(3) = icfrm(2)
+      icfrm(4) = 1
+      call tbcrea(tabnam, 1, nrow, ncol, cnam, icfrm, 1, lcotab)
+      call tbpdsc(lcotab, 'TYPE', 5, 0, zero, 'ORBIT')
+      do 90 jrow = 1, nrow
+        call tbset(lcotab, jrow, 3, lcobuf)
+        call ucopy(q(lccom+1), xcm, iq(lccom-1))
+        xcm = xcm * 1000.0
+        ycm = ycm * 1000.0
+        idir = iq(lq(lcseq-msdir)+iq(lccom-5))
+        call diname(ldbnk, idir, monnam)
+        call uctoh(monnam, iq(lcobuf+1), mcwrd, mcnam)
+        if (jbit(iq(lccom),3) .eq. 0) xcm = 0.0
+        if (jbit(iq(lccom),4) .eq. 0) ycm = 0.0
+        if (double) then
+          call ucopy(xcm, q(lcobuf+mwnam+1), 2*mwflt)
+          iq(lcobuf+mwnam+2*mwflt+1) = 0
+        else
+          q(lcobuf+mwnam+1) = xcm
+          q(lcobuf+mwnam+2) = ycm
+          iq(lcobuf+mwnam+3) = 0
+        endif
+        lccom = lq(lccom-1)
+   90 continue
+      call tbclos(lcotab)
+ 
+*---- Write table in TFS format.
+      call flopen(filnam, 'SWFD', 0, 0, iunit, error)
+      if (.not. error) then
+        call tbwtfs(tabnam, iunit)
+        call flname(iunit, filnam)
+        call flclos(iunit, error)
+        if (.not. error) then
+          msg(1) = 'Monitor readings written on file: ' // filnam
+          call aainfo('LOWMON', 1, msg)
+        endif
+      endif
+      call tbopen(tabnam, 0, lcotab)
+      call tbdrop(lcotab)
+ 
+ 9999 end
+! --- SVDCORR jzemella 2014-05-07
+*********************************************************************
+* minimizes |A*x-b|**2 using the svd algorithm
+* INPUT
+* u(M,N) influence matrix
+* w(N)   vector of singular values
+* v(N,N) 
+* b(M)   monitor reading
+* nm     number of monitors
+* nc     number of correctors 
+* tol    tolerance for ratio of n-th sing. value to largest sing. value 
+* OUTPUT
+* x(N)   corrector strength
+* r(M)   residual
+*********************************************************************
+      subroutine svdcor(u,w,v,b,m,n,tol,x,r)
+      implicit none
+*      IMPLICIT REAL*8 (A-H,O-Z)
+      integer nm,nc,jm,jn,n,m,jnn 
+      double precision u,v,w,b,r,x
+      double precision tol, ratio
+      dimension        u(m,n),v(n,n),w(n),b(m),x(n),r(m)
+
+
+      OPEN(8,FILE='Singulaerwerte.dat',STATUS='UNKNOWN')
+
+             jnn=0
+
+             do 10 jm=1,m
+                r(jm)=0.0d0 
+                b(jm)=-b(jm)
+! debug
+*                write (88,'(i4,1x,e15.6,5x,8(1x,e15.6))') jm,b(jm),
+*     +u(jm,1),u(jm,2),u(jm,3),u(jm,4),u(jm,5),u(jm,6),u(jm,7),u(jm,8)
+   10        continue
+* --- call num rec routines for svd
+             call svdcmp(u,m,n,m,n,w,v)
+
+* --- condition via error statement in dict
+*             write (*,*) ' nc w(n)/w(1)'
+             do 20 jn=1,n
+                ratio=w(jn)/w(1)
+        ! debug
+                write (8,'(I4,2(1X,E15.6))') jn, w(jn),ratio  
+                if (ratio .lt. tol) then
+                   w(jn)=0.0d0 
+                   if (jnn .eq. 0) jnn=jn
+                endif
+        ! debug
+*                write (*,'(I4,2(1X,E15.6))') jn, ratio, w(jn)
+*  900 format (I4,' ', E8.4)
+*  910 format (A,I4,A,E7.1)
+   20        continue
+*             write (*,910) 'Ratio of w(',jn,')/w(1)< SVDCUTOFF=',tol
+*              write (*,*)   'w(',jn,') set to zero'
+              write (*,'(a,a,1x,i2,a,i2)') 
+     + 'Set singular values to zero for ',
+     + 'indices larger than', jnn, ' of ', jn
+
+* --- back substitution      
+             call svbksb(u,w,v,m,n,m,n,b,x)
+*              write (88,'(100(I4,1X,E15.6/:))') (jnn,x(jnn), jnn=1,n)  
+          
+* --- calculate residual of svd 
+             do 40 jn=1,n
+                do 30 jm=1,m
+                  r(jm)=r(jm)+u(jm,jn)*x(jn)
+   30           continue
+                r(jm)=r(jm)-b(jm)
+*                write (88,'(i4,1x,e15.5)') jn,x(jn)
+   40        continue 
+
+      CLOSE(8,STATUS='KEEP')
+
+      return
+      end
+! SVD num rescipes 
+! change all REAL declarations into double precision
+      subroutine svbksb(u,w,v,m,n,mp,np,b,x)
+      implicit none
+*      IMPLICIT REAL*8 (A-H,O-Z)
+      INTEGER m,mp,n,np,NMAX
+      double precision b(mp),u(mp,np),v(np,np),w(np),x(np)
+      PARAMETER (NMAX=500)
+      INTEGER i,j,jj
+      double precision s,tmp(NMAX)
+
+      do 12 j=1,n
+        s=0.
+        if(w(j).ne.0.)then
+          do 11 i=1,m
+            s=s+u(i,j)*b(i)
+        ! debug
+*          write (88,'(2(1x,i4),e15.6)') i ,j, u(i,j)
+11        continue
+          s=s/w(j)
+        endif
+        tmp(j)=s
+12    continue
+      do 14 j=1,n
+        s=0.
+        do 13 jj=1,n
+          s=s+v(j,jj)*tmp(jj)
+        ! debug
+*          write (88,'(2(1x,i4),e15.6)') j ,jj, v(j,jj)
+13      continue
+        x(j)=-s
+        ! debug
+*        write (88,'(i4,4(1x,e15.6))') j, s, w(j),v(j,1),tmp(j)
+14    continue
+      return
+      end
+      subroutine svdcmp(a,m,n,mp,np,w,v)
+      implicit none
+*      IMPLICIT REAL*8 (A-H,O-Z)
+      INTEGER m,mp,n,np,NMAX
+      double precision a(mp,np),v(np,np),w(np)
+      PARAMETER (NMAX=500)
+CU    USES pythag
+      INTEGER i,its,j,jj,k,l,nm
+      double precision anorm,c,f,g,h,s,scale,x,y,z,rv1(NMAX),pythag
+      g=0.0
+      scale=0.0
+      anorm=0.0
+      do 25 i=1,n
+        l=i+1
+        rv1(i)=scale*g
+        g=0.0
+        s=0.0
+        scale=0.0
+        if(i.le.m)then
+          do 11 k=i,m
+            scale=scale+abs(a(k,i))
+11        continue
+          if(scale.ne.0.0)then
+            do 12 k=i,m
+              a(k,i)=a(k,i)/scale
+              s=s+a(k,i)*a(k,i)
+12          continue
+            f=a(i,i)
+            g=-sign(sqrt(s),f)
+            h=f*g-s
+            a(i,i)=f-g
+            do 15 j=l,n
+              s=0.0
+              do 13 k=i,m
+                s=s+a(k,i)*a(k,j)
+13            continue
+              f=s/h
+              do 14 k=i,m
+                a(k,j)=a(k,j)+f*a(k,i)
+14            continue
+15          continue
+            do 16 k=i,m
+              a(k,i)=scale*a(k,i)
+16          continue
+          endif
+        endif
+        w(i)=scale *g
+        g=0.0
+        s=0.0
+        scale=0.0
+        if((i.le.m).and.(i.ne.n))then
+          do 17 k=l,n
+            scale=scale+abs(a(i,k))
+17        continue
+          if(scale.ne.0.0)then
+            do 18 k=l,n
+              a(i,k)=a(i,k)/scale
+              s=s+a(i,k)*a(i,k)
+18          continue
+            f=a(i,l)
+            g=-sign(sqrt(s),f)
+            h=f*g-s
+            a(i,l)=f-g
+            do 19 k=l,n
+              rv1(k)=a(i,k)/h
+19          continue
+            do 23 j=l,m
+              s=0.0
+              do 21 k=l,n
+                s=s+a(j,k)*a(i,k)
+21            continue
+              do 22 k=l,n
+                a(j,k)=a(j,k)+s*rv1(k)
+22            continue
+23          continue
+            do 24 k=l,n
+              a(i,k)=scale*a(i,k)
+24          continue
+          endif
+        endif
+        anorm=max(anorm,(abs(w(i))+abs(rv1(i))))
+25    continue
+      do 32 i=n,1,-1
+        if(i.lt.n)then
+          if(g.ne.0.0)then
+            do 26 j=l,n
+              v(j,i)=(a(i,j)/a(i,l))/g
+26          continue
+            do 29 j=l,n
+              s=0.0
+              do 27 k=l,n
+                s=s+a(i,k)*v(k,j)
+27            continue
+              do 28 k=l,n
+                v(k,j)=v(k,j)+s*v(k,i)
+28            continue
+29          continue
+          endif
+          do 31 j=l,n
+            v(i,j)=0.0
+            v(j,i)=0.0
+31        continue
+        endif
+        v(i,i)=1.0
+        g=rv1(i)
+        l=i
+32    continue
+      do 39 i=min(m,n),1,-1
+        l=i+1
+        g=w(i)
+        do 33 j=l,n
+          a(i,j)=0.0
+33      continue
+        if(g.ne.0.0)then
+          g=1.0/g
+          do 36 j=l,n
+            s=0.0
+            do 34 k=l,m
+              s=s+a(k,i)*a(k,j)
+34          continue
+            f=(s/a(i,i))*g
+            do 35 k=i,m
+              a(k,j)=a(k,j)+f*a(k,i)
+35          continue
+36        continue
+          do 37 j=i,m
+            a(j,i)=a(j,i)*g
+37        continue
+        else
+          do 38 j= i,m
+            a(j,i)=0.0
+38        continue
+        endif
+        a(i,i)=a(i,i)+1.0
+39    continue
+      do 49 k=n,1,-1
+        do 48 its=1,30
+          do 41 l=k,1,-1
+            nm=l-1
+            if((abs(rv1(l))+anorm).eq.anorm)  goto 2
+            if((abs(w(nm))+anorm).eq.anorm)  goto 1
+41        continue
+1         c=0.0
+          s=1.0
+          do 43 i=l,k
+            f=s*rv1(i)
+            rv1(i)=c*rv1(i)
+            if((abs(f)+anorm).eq.anorm) goto 2
+            g=w(i)
+            h=pythag(f,g)
+            w(i)=h
+            h=1.0/h
+            c= (g*h)
+            s=-(f*h)
+            do 42 j=1,m
+              y=a(j,nm)
+              z=a(j,i)
+              a(j,nm)=(y*c)+(z*s)
+              a(j,i)=-(y*s)+(z*c)
+42          continue
+43        continue
+2         z=w(k)
+          if(l.eq.k)then
+            if(z.lt.0.0)then
+              w(k)=-z
+              do 44 j=1,n
+                v(j,k)=-v(j,k)
+44            continue
+            endif
+            goto 3
+          endif
+          if(its.eq.30) pause 'no convergence in svdcmp'
+          x=w(l)
+          nm=k-1
+          y=w(nm)
+          g=rv1(nm)
+          h=rv1(k)
+          f=((y-z)*(y+z)+(g-h)*(g+h))/(2.0*h*y)
+          g=pythag(f,1.0)
+          f=((x-z)*(x+z)+h*((y/(f+sign(g,f)))-h))/x
+          c=1.0
+          s=1.0
+          do 47 j=l,nm
+            i=j+1
+            g=rv1(i)
+            y=w(i)
+            h=s*g
+            g=c*g
+            z=pythag(f,h)
+            rv1(j)=z
+            c=f/z
+            s=h/z
+            f= (x*c)+(g*s)
+            g=-(x*s)+(g*c)
+            h=y*s
+            y=y*c
+            do 45 jj=1,n
+              x=v(jj,j)
+              z=v(jj,i)
+              v(jj,j)= (x*c)+(z*s)
+              v(jj,i)=-(x*s)+(z*c)
+45          continue
+            z=pythag(f,h)
+            w(j)=z
+            if(z.ne.0.0)then
+              z=1.0/z
+              c=f*z
+              s=h*z
+            endif
+            f= (c*g)+(s*y)
+            x=-(s*g)+(c*y)
+            do 46 jj=1,m
+              y=a(jj,j)
+              z=a(jj,i)
+              a(jj,j)= (y*c)+(z*s)
+              a(jj,i)=-(y*s)+(z*c)
+46          continue
+47        continue
+          rv1(l)=0.0
+          rv1(k)=f
+          w(k)=x
+48      continue
+3       continue
+49    continue
+      return
+      end
+      function pythag(a,b)
+      implicit none
+      double precision a,b,pythag
+      double precision absa,absb
+      absa=abs(a)
+      absb=abs(b)
+      if(absa.gt.absb)then
+        pythag=absa*sqrt(1.+(absb/absa)**2)
+      else
+        if(absb.eq.0.)then
+          pythag=0.
+        else
+          pythag=absb*sqrt(1.+(absa/absb)**2)
+        endif
+      endif
+      return
+      end
++dk lozzzz
+* jzemella, 2020-11-24: END add lcorrect module into mad8 source
 +dk dcaaaa
 +dk dcattr
       subroutine dcattr(itype, lbank, ifrst, ilast, eflag)
@@ -56003,7 +60270,7 @@ c------------------------
       go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
      +       110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
      +       210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
-     +       310, 310, 310, 310, 310, 310, 310, 310, 310, 310), isp
+     +       310, 320, 330, 340, 340, 340, 340, 340, 340, 340), isp
 
 *---- Drift space.
    10 continue
@@ -56062,7 +60329,20 @@ c------------------------
         call ucopy(q(lcelm+melen), elmlen, mwflt)
         arclen = elmlen
         ve(3) = elmlen
+
       go to 500
+
+*---- undulator 
+*---- jzemella: 2018-06-08
+  330 continue
+        call suuser(elmlen, arclen, ve, we)
+        call ucopy(q(lcelm+melen), elmlen, mwflt)
+        arclen = elmlen
+        ve(3) = elmlen
+
+*	write(*,*) elmlen
+      go to 500
+
 
 *---- Rectangular bend.
    20 continue
@@ -56151,6 +60431,8 @@ c------------------------
 
 *---- User-defined elements.
   310 continue
+  320 continue
+  340 continue
         call suuser(elmlen, arclen, ve, we)
       go to 500
 
@@ -56530,6 +60812,10 @@ c------------------------
 +ca pi
       parameter         (twopi = 2.0d0 * pi, utwopi = 1.0d0 / twopi)
       logical tfsf
++if desy
+      double precision one
+      parameter         (one = 1.0d0)
++ei
 +if doom
       integer j, lzero, ncsurv, ndelta
 *   ts  centre + closure error
@@ -56644,8 +60930,13 @@ c------------------------
             if (tape) then
               if (domap) then
                 isp = iq(lcelm+mbsp)
++if desy
+                if (isp .eq. 27) call tmlcav(.false., .false., one,
+     +            orbt, fmap, el, ek, re, te)
++el
                 if (isp .eq. 27) call tmlcav(.false., .false.,
      +            orbt, fmap, el, ek, re, te)
++ei
               endif
               if (tfsf)  then
                 write
@@ -62448,7 +66739,11 @@ c------------------------
 
       end
 +dk tmlcav
++if desy
+      subroutine tmlcav(fsec, ftrk, fract, orbt, fmap, el, ek, re, te)
++el
       subroutine tmlcav(fsec, ftrk, orbt, fmap, el, ek, re, te)
++ei
 *----------------------------------------------------------------------*
 * Purpose:                                                             *
 *   TRANSPORT map for traveling wave accelerator (LCAVITY element)     *
@@ -62456,6 +66751,9 @@ c------------------------
 * Input:                                                               *
 *   FSEC      (logical) If true, return second order terms.            *
 *   FTRK      (logical) If true, track orbit.                          *
++if desy
+*   FRACT     (real)    fraction of lcav map to be computed            *
++ei
 * Input/output:                                                        *
 *   ORBT(6)   (real)    Closed orbit.                                  *
 * Output:                                                              *
@@ -62467,6 +66765,29 @@ c------------------------
 * Important common data:                                               *
 *   LCELM     /REFER/   Current element bank.                          *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+*   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+*   despite its non--symplecticity, can be written as                  *
+*   $RSMat(     d\gamma/dl, \gamma_f, \gamma_i ) \equiv                *
+*    Kick^{-1}( d\gamma/dl, \gamma_f )           \times                *
+*    Body(      d\gamma/dl, \gamma_f, \gamma_i ) \times                *
+*    Kick(      d\gamma/dl, \gamma_i ) $.  The entrance- and exit-     *
+*   kicks depend only on the (constant-from-slice-to-slice) parameter  *
+*   $d\gamma/dl$ and the local (n-th entrance = (n-1)-st exit) param.  *
+*   $\gamma$. The body matrix is the flow of an o.d.e., thus the       *
+*   RZMatrix has the semi-group property of a flow-map, i.e.           *
+*   $   RSMat( dgdl, g_2, g_1 ) RSMat( dgdl, g_1, g_0 )                *
+*     = RSMat( dgdl, g_2, g_0 ) $ and thus a RZMatrix can be           *
+*   sliced arbitrarily. For the time being, every slice has it's own   *
+*   entrance- and exit-kick, which is unphysical, but does >>>NOT<<<   *
+*   accumulate through composition of slices (kick and anti-kick       *
+*   cancel), and is thus harmless.                                     *
+* Modified: 15-FEB-2007, W. Decking (DESY                              *
+*   Implemented exact Rosenzweig-Serafini Matrix to be consistent with *
+*   elegant at low energies                                            *
++ei
 * Modified: 15-SEP-2006, M. Woodley (SLAC)                             *
 *   Track the orbit if requested (suppress symplectification of the    *
 *   transfer matrix)                                                   *
@@ -62491,6 +66812,9 @@ c------------------------
 +ca aparam
       logical           fsec, ftrk, fmap
       double precision  el,orbt(6), ek(6), re(6,6), te(6,6,6)
++if desy
+      double precision  fract, dlf, def
++ei
 +ca memdum
 +ca message
 +ca bankhead
@@ -62503,8 +66827,14 @@ c------------------------
 +ca stflag
 +ca physicpm
 +ca pi
++if desy
+      double precision deltae, phi0, freq, eloss, volt_err, vrf,
+     +phirf, etas, denergy, factor, alag_err, omega
+      double precision alph
++el
       double precision deltae, phi0, freq, eloss, volt_err, vrf,
      +phirf, etas, denergy, fact, alag_err, omega
++ei      
       double precision twopi,ten3m,ten3p,ten6m,ten6p,zero,half,
      +one,two,three
       parameter         (twopi = 2.0 * pi)
@@ -62521,8 +66851,19 @@ c------------------------
 *---- Fetch data from pool.
 *--- length in m
       call ucopy(q(lcelm+melen), el, mwflt)
++if desy
+*--- only specified fraction -> new variable dlf
+      dlf  = el * fract
+      fmap = dlf .ne. 0.0
+      if (.not. fmap) return
++ei
 *--- deltae in MeV
       call ucopy(q(lcelm+melen+2*mcsiz), deltae, mwflt)
++if desy
+*--- only specified fraction -> new variable def
+*--- average gradient is independent of fract : deltae/el = def/dlf
+      def = deltae * fract 
++ei
 *--- phi0 in radians/2pi
       call ucopy(q(lcelm+melen+3*mcsiz), phi0, mwflt)
 *--- freq in MHz
@@ -62531,23 +66872,40 @@ c------------------------
 *---- Get energy loss if it was set - otherwise it is zero.
 *--- eloss in V/C
       call ucopy(q(lcelm+melen+5*mcsiz), eloss, mwflt)
++if desy
+*--- only specified fraction / overwrite local eloss
+      eloss = eloss * fract
++ei
 *--- convert to MeV
       eloss = (ten6m * eloss) * (qelect * parnum)
 
 *---- Get errors (parameters #8 and #9).
 *--- volt_err in MeV
       call ucopy(q(lcelm+melen+6*mcsiz), volt_err, mwflt)
++if desy
+*--- only specified fraction / overwrite local volt_err
+      volt_err = volt_err * fract
++ei
 *--- alag_err in radians/2pi
       call ucopy(q(lcelm+melen+7*mcsiz), alag_err, mwflt)
 
 *---- If structure is excited, or if there's beam loading, use full map.
++if desy
+      if (def .ne. zero .or. volt_err .ne. zero .or.
+     +    eloss .ne. zero) then
++el
       if (deltae .ne. zero .or. volt_err .ne. zero .or.
      +    eloss .ne. zero) then
++ei
         cplxt = .true.
 
 *---- Set up.
 *--- vrf, volt_err, eloss in GeV
++if desy
+        vrf = ten3m * def
++el
         vrf = ten3m * deltae
++ei
         volt_err = ten3m * volt_err
         eloss = ten3m * eloss
 *--- omega in radians/m
@@ -62583,7 +66941,10 @@ c------------------------
 
 *---- Change to the centroid energy value.
 *     (NOTE: phase is referenced to the crest, NOT the zero crossing!)
-        denergy = vrf * cos(phirf) - eloss ! gev
++if desy
+*     (NOTE2: vrf & eloss propto fract => sum_over_splits gives full denergy !)
++ei
+        denergy = vrf * cos(phirf) - eloss ! GeV
 
 *---- Kick.
         ek(1) = zero
@@ -62594,6 +66955,33 @@ c------------------------
         ek(6) = ((vrf + volt_err) * cos(phirf + alag_err)
      +        - eloss - denergy) / (ener1 + denergy) / (one + deltas)
 
++if desy
+*--- Implement Rosenzweig-Serafini Matrix
+        call m66one(re)
+        re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
+     +          / (one + deltas)
+        re(6,6) = ener1 / (ener1 + denergy)
+        alph = sqrt(one/8.0)/cos(phirf)*log(one+denergy/ener1)         
+        re(1,1) = cos(alph)
+        re(3,3) = re(1,1)
+        re(2,2) = ener1 / (ener1 + denergy) * cos(alph)
+        re(4,4) = re(2,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = one
+        else
+         factor = sqrt(8.0)*ener1/denergy * cos(phirf) * sin(alph)
+        endif
+        re(1,2) = dlf * factor ! (propto dlf/def => independent of fract)
+        re(3,4) = re(1,2)
+        if (abs(denergy/ener1) .lt. ten6m) then
+         factor = zero
+        else
+         factor = -sqrt(one/8.0)*denergy/((ener1+denergy)*cos(phirf))
+     +          *sin(alph)
+        endif
+        re(2,1) = factor / dlf ! (propto def/dlf => independent of fract)
+        re(4,3) = re(2,1)
++el
 *---- First-order terms (for fully relativistic beams!).
         call m66one(re)
         re(6,5) = omega * vrf * sin(phirf) / (ener1 + denergy)
@@ -62608,20 +66996,32 @@ c------------------------
         endif
         re(1,2) = el * fact
         re(3,4) = el * fact
++ei
 
 *---- First-order R56 term from TMDRF (with change betas -> beta and
 *     gammas -> gamma)
++if desy
+        re(5,6) = dlf / (betas * gammas) ** 2
++el
         re(5,6) = el / (betas * gammas) ** 2
-
++ei
 *---- Add thin quads to represent focusing at structure entrance and
 *     exit.
         if (dodefl) then
           call m66one(rw)
++if desy
+          rw(2,1) = -denergy / dlf / two / en0
++el
           rw(2,1) = -denergy / el / two / en0
++ei
           rw(4,3) = rw(2,1)
           call m66mpy(re, rw, re)
           call m66one(rw)
++if desy
+          rw(2,1) = +denergy / dlf / two / (en0+denergy)
++el
           rw(2,1) = +denergy / el / two / (en0+denergy)
++ei
           rw(4,3) = rw(2,1)
           call m66mpy(rw, re, re)
         endif
@@ -62633,7 +67033,11 @@ c------------------------
      +              / (ener1 + denergy) / (one + deltas)
 
 *---- Second-order terms from TMDRF.
++if desy
+          te(1,2,6) = - dlf / (two * beta)
++el
           te(1,2,6) = - el / (two * beta)
++ei
           te(1,6,2) = te(1,2,6)
           te(3,4,6) = te(1,2,6)
           te(3,6,4) = te(3,4,6)
@@ -62658,7 +67062,7 @@ c------------------------
         if (ftrk) then
           state = sympl
           sympl = .false.
-          call tmtrak(ek, re, te, orbit, orbit)
+          call tmtrak(ek, re, te, orbt, orbt)
           sympl = state
         endif
 
@@ -62919,7 +67323,7 @@ c------------------------
       go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
      +       110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
      +       210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
-     +       310, 310, 310, 310, 310, 310, 310, 310, 310, 310), isp
+     +       310, 320, 330, 340, 340, 340, 340, 340, 340, 340), isp
 
 *---- Drift space, monitor, collimator, or beam instrument.
    10 continue
@@ -63038,7 +67442,11 @@ c------------------------
 
 *---- LCAV cavity.
   270 continue
++if desy
+        call tmlcav(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++el
         call tmlcav(fsec, ftrk, orbit, fmap, el, ek, re, te)
++ei
       go to 500
 *---- Reserved.
   280 continue
@@ -63051,6 +67459,11 @@ c------------------------
 
 *---- User-defined elements.
   310 continue
+  320 continue
+  330 continue
+        call tmundu(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
+      go to 500
+  340 continue
         call tmuser(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
 
 *---- End of element calculation; check for LUMP.
@@ -65042,6 +69455,108 @@ c------------------------
       endif
 
       end
++dk tmundu
+      subroutine tmundu(fsec, ftrk, fract, orbit, fmap, el, ek, re, te)
+      implicit none
+*----------------------------------------------------------------------*
+* Purpose:                                                             *
+*   TRANSPORT map for user-defined element.                            *
+* Input:                                                               *
+*   FSEC      (logical) If true, return second order terms.            *
+*   FTRK      (logical) If true, track orbit.                          *
+*   FRACT     (real)    Fraction of length to be used.                 *
+* Input/output:                                                        *
+*   ORBIT(6)  (real)    Closed orbit.                                  *
+* Output:                                                              *
+*   FMAP      (logical) If true, element has a map.                    *
+*   EL        (real)    Element length.                                *
+*   EK(6)     (real)    Kick due to element.                           *
+*   RE(6,6)   (real)    Transfer matrix.                               *
+*   TE(6,6,6) (real)    Second-order terms.                            *
+* Important common data:                                               *
+*   LCELM     /REFER/   Current element bank.                          *
+*----------------------------------------------------------------------*
++ca aparam
+      double precision ek,el,fract,orbit,re,te
+      logical           fsec, ftrk, fmap
+      dimension         orbit(6), ek(6), re(6,6), te(6,6,6)
++ca memdum
++ca bankhead
++ca cmdgroup
++ca elmgroup
++ca refer
++ca beam 
++ca pi
+
+      double precision dl,kU,lamU,tilt,uk,ugamma,uphi
+      integer nPeriod,nPole
+
+*---- Initialize.
+      call uzero(ek, 1, 6*mwflt)
+      call m66one(re)
+
+*---- Fetch data from pool, to be filled in, also set FMAP.
+      call ucopy(q(lcelm+melen), el, mwflt)
+      call ucopy(q(lcelm+melen+mcsiz), kU, mwflt)
+      call ucopy(q(lcelm+melen+2*mcsiz), lamU, mwflt)
+      call ucopy(q(lcelm+melen+3*mcsiz), nPeriod,1  )
+      call ucopy(q(lcelm+melen+4*mcsiz), nPole,1 )
+      call ucopy(q(lcelm+melen+5*mcsiz), tilt,mwflt )
+*      write(*,*) 'LENGTH: ', el, melen
+*      write(*,*) 'KVAL: ', kU
+*      write(*,*) 'Undulator period: ', lamU
+*      write(*,*) '# periods: ', nPeriod
+*      write(*,*) '# poles: ', nPole 
+*      write(*,*) 'tilt: ', tilt 
+*      write(*,*) 'Rel Gamma Factor: ', gammas
+
+      dl = el * fract
+      fmap = dl .ne. 0.0
+      if (.not. fmap) return
+
+      if ( lamU .le. 0.0 ) then
+        if ( npole .gt. 0.0) then
+          lamU=el/npole*2
+        elseif (nperiod .gt. 0.0) then
+          lamU=el/nperiod
+        endif
+      endif
+
+*---- Kick, to be filled in.
+ 
+*---- Transfer matrix, to be filled in.
+      if ( lamU .gt. 0.0 ) then
+        uk= 2*pi**2 * kU**2 / ( lamU**2 * gammas**2)
+        uk=uk/(1.0+deltas)
+        uphi=el*sqrt(uk)
+      else
+        uk= 1.0
+        uphi=0.0
+      endif
+*      write(*,*) kU,lamU,gammas, uk, uphi
+
+      re(1,2)=dl
+      re(3,3)=cos(uphi)
+      if ( lamU .gt. 0.0 ) then
+        re(3,4) = (1/sqrt(uk))*sin(uphi)
+      else
+        re(3,4) = dl
+      endif
+      re(4,3) =-sqrt(uk)*sin(uphi)
+      re(4,4) = cos(uphi)
+ 
+*---- Second-order terms, to be filled in.
+      if (fsec) then
+        call uzero(te, 1, 216*mwflt)
+      endif
+ 
+*---- Apply tilt.
+      if (tilt .ne. 0.0) call tmtilt(fsec, tilt, ek, re, te)
+
+*---- Track orbit.
+      if (ftrk) call tmtrak(ek, re, te, orbit, orbit)
+ 
+      end
 +dk tmuser
       subroutine tmuser(fsec, ftrk, fract, orbit, fmap, el, ek, re, te)
       implicit none
@@ -65197,6 +69712,9 @@ c------------------------
       parameter         (bvpos = 24)
       logical bvflag
 
+** jzemella 2016-05-26
+      integer itmp
+
       bvflag = .false.
       temp(1) = zero
       temp(2) = zero
@@ -65224,7 +69742,7 @@ c------------------------
         go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
      +         110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
      +         210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
-     +         310, 310, 310, 310, 310, 310, 310, 310, 310, 310), isp
+     +         310, 320, 330, 340, 340, 340, 340, 340, 340, 340), isp
 
 *---- Drift.
    10   continue
@@ -65425,6 +69943,39 @@ c------------------------
   290   continue
   300   continue
   310   continue
+  320   continue
+        go to 500
+
+  330   continue
+** jzemella 2016-05-26: add parameter for undulator
+*---- TMUSER
+
+
+
+
+
+
+          call ucopy(q(lcelm+melen), temp(1), mwflt)
+          call ucopy(q(lcelm+melen+mcsiz), temp(2), mwflt)
+          call ucopy(q(lcelm+melen+2*mcsiz), temp(3), mwflt)
+          call ucopy(q(lcelm+melen+3*mcsiz), itmp,1)
+          temp(4)=dble(itmp)
+          call ucopy(q(lcelm+melen+4*mcsiz), itmp,1)
+          temp(3)=dble(itmp)
+          call ucopy(q(lcelm+melen+5*mcsiz), temp(5), mwflt)
+*          call ucopy(q(lcelm+medel), temp(7), mwflt)
+*          call ucopy(q(lcelm+mephil), temp(8), mwflt)
+*          call ucopy(q(lcelm+melosl), temp(9), mwflt)
+*          write(*,*) temp(1)
+*          write(*,*) temp(2)
+*          write(*,*) temp(3)
+*          write(*,*) temp(4)
+*          write(*,*) temp(5)
+*          write(*,*) temp(7)
+*          write(*,*) temp(8)
+*          write(*,*) temp(9)
+*          write(*,*) temp(0)
+  340   continue
   500   continue
       endif
 
@@ -72370,7 +76921,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       detl = re(5,5)*re(6,6) - re(5,6)*re(6,5)
       f = one / sqrt(detl)
       call m66scl(f, re, fre)
++if desy
+      if( chrom ) call m66scl(f, rep, frep) 
++el
       call m66scl(f, rep, frep)
++ei
 
 *---- Track horizontal functions including energy scaling.
       if (stabx) then
@@ -73941,6 +78496,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 
       logical           anylcav
 
+* jzemella, 2020-11-24: BEGIN add lcorrect module into mad8 source
+* jzemella, 2020-11-24: need to add a new variable energytmp
+      double precision energytmp
 *==== PHASE 1: Check data.
 *---- Check main beam line.
       call lnchck('TWISS ', error)
@@ -74051,6 +78609,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *---- Set up RF system.
       call enfix
 
+* jzemella, 2020-11-24: BEGIN add lcorrect module into mad8 source
+* jzemella, 2020-11-24: set tmp variable
+      energytmp=en0
 *==== PHASE 3: Perform computation for all momentum errors requested.
       if (error) go to 9999
       do 90 idelta = 1, ndelta
@@ -74066,6 +78627,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           endif
         endif
         call uzero(betx0, 1, 30*mwflt)
+* jzemella, 2020-11-24: BEGIN add lcorrect module into mad8 source
+* jzemella, 2020-11-24: reset tmp variable
+        en0=energytmp
         call uzero(qx, 1, 19*mwflt)
         disp0(5) = 0.0
         disp0(6) = 1.0
@@ -74533,6 +79097,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *                       For IFLAG = 2: Character info to be output.    *
 *   FRACT     (real)    Fraction of element for interpolation.         *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
++ei
 * Modified: 10-SEP-1999, M. Woodley (SLAC)                             *
 *   Use the determinant of the longitudinal 2x2 part of the R-matrix   *
 *   instead of R(6,6) for the energy scaling.                          *
@@ -74582,8 +79150,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       parameter         (utwopi = 1.0d0 / (2.0d0 * pi))
       parameter         (nd = 20 * mwflt, mtwrow = 500)
       parameter         (zero = 0.0d0, one = 1.0d0, two = 2.d0)
++if desy
+      parameter         (maxcol = 71)
++el
       parameter         (maxcol = 70)
-
++ei
       logical           fmap
       dimension         ek(6), re(6,6), rep(6,6), rw(6,6), temp(6)
       double precision  fre(6,6), frep(6,6)
@@ -74598,6 +79169,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       integer bvpos
       parameter         (bvpos = 24)
       logical bvflag
++if desy
+      double precision energy
++ei
       equivalence
      +    (xbet, table( 5)), (xalf, table( 6)), (xmu,  table( 7)),
      +    (ybet, table( 8)), (yalf, table( 9)), (ymu,  table(10)),
@@ -74626,6 +79200,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
      +    (ss3l, table(64)), (ss4l, table(65)), (ss5l, table(66)),
      +    (ss6l, table(67)), (ss7l, table(68)), (ss8l, table(69)),
      +    (ss9l, table(70))
++if desy
+      equivalence (energy, table(71))
++ei
 
       data (madnam(i), i = 1, 30)
      +    / 'NAME',    'KEYWORD', 'CLASS',   'TYPE',
@@ -74648,6 +79225,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
      +      'K5L',     'K6L',     'K7L',     'K8L',     'K9L',
      +      'KS0L',    'KS1L',    'KS2L',    'KS3L',    'KS4L',
      +      'KS5L',    'KS6L',    'KS7L',    'KS8L',    'KS9L' /
++if desy
+      data madnam(71) / 'ENERGY' /
++ei
 
       proxim(x, y) = (x * utwopi) + anint((y - x) * utwopi)
 
@@ -74719,6 +79299,15 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 
 *---- Drift, Monitor, Collimator, Beam instrument.
   110       continue
++if desy
+*---->>> bugfix ??? vogtm 02.04.2008: drift'n'stuff should NOT copy volt'n'stuff
+               if (kflag .eq. 3) then
+                  call tmdrf(.true.,.false.,fract,orbit,fmap,
+     +                 el,ek,re,te)
+               endif
+               go to 500
+*----<<< bugfix ??? vogtm 02.04.2008: this little section was missing, I suppose
++ei
 
 *---- LCAV cavity.
   270       continue
@@ -74727,7 +79316,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
               call ucopy(q(lcelm+melagc), elag, mwflt)
               harm = iq(lcelm+mehrmc)
               if (kflag .eq. 3) then
++if desy
+                call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++el
                 call tmdrf(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++ei
               endif
             go to 500
   280       continue
@@ -74991,7 +79584,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           else
             call ucopy(orbit, temp, 6*mwflt)
           endif
-
++if desy
+*---- Energy
+            energy = ener1
++ei
 *---- Longitudinal position and energy error.
           spos = suml + fract * el
           delt = orbit(6)
@@ -75181,6 +79777,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *   DELTAP    (real)    Momentum error (single value).          (33)   *
 *   COLUMNS(50) (name)  Selected table column names.            (34)   *
 *----------------------------------------------------------------------*
++if desy
+* Modified: 03-APR-2008, M. Vogt (DESY)                                *
+*   Added commons /OPTIC1/, /optflt/, /optint/, /optlog/               *
++ei
 * Modified: 28-DEC-1998, T. Raubenheimer (SLAC)                        *
 *   Add ENERGY attribute; change MAXTWS=26 to MAXTWS=27                *
 *----------------------------------------------------------------------*
@@ -75195,6 +79795,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ca beam
 +ca maptrn
 +ca optic0
++if desy
++ca optic1
++ca option
++ei
 +ca refer
 +ca status
 +ca twdata
@@ -75214,6 +79818,12 @@ C    +       10X,'T566(approx) =',1PG18.6/)
       parameter         (mcent  = maxtws + 1, mline  = maxtws + 2,
      +                   mbeta  = maxtws + 3, mfile  = maxtws + 5,
      +                   mdelta = maxtws + 6, mcols  = maxtws + 7)
+
++if desy
+      double precision zero, ener_st
+      parameter (zero = 0.d0)
+      logical           anylcav
++ei
 
 *==== PHASE 1: Check data.
 *---- Check main beam line.
@@ -75292,6 +79902,13 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *---- Set up RF system.
       call enfix
       call enfreq(deltap)
++if desy
+      if (anylcav()) then
+         ener1 = ener0
+         if (ener1 .eq. zero .or. .not. ereset) ener1 = en0
+      endif
+      ener_st = en0
++ei
 
 *==== PHASE 3: Perform computation for all momentum errors requested.
       if (error) go to 9999
@@ -75316,6 +79933,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
           call twfill(ltwbet)
         endif
         call tmscnd(lcseq)
++if desy
+        if (anylcav()) call enget
++ei
         call tmderi(tt, disp0, rtp)
 
 *---- Initial values from periodic solution.
@@ -75325,6 +79945,10 @@ C    +       10X,'T566(approx) =',1PG18.6/)
         call twbtin(lcseq, .true., eflag)
         if (eflag) go to 90
       endif
+
++if desy
+      en0 = ener_st
++ei
 
 *---- Update initial values from command attributes.
       call twfill(lccmd)
