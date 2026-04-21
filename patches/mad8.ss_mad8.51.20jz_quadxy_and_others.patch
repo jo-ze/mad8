@@ -1,0 +1,571 @@
+--- a/source/mad8.ss
++++ b/source/mad8.ss
+@@ -16,6 +16,11 @@
+ * fallout from making these changes to the dict-file.
+ *
+ *-------------------------------------------------------------------------------
++* 20-APR-2026, J. Zemella (DESY)
++*   nvers = '8.51/20'
++*   Add QUADRUPOLEXY element (tmquadxy transfer matrix)
++*   Extend WIGGLER element (independent kx/ky fields)
++*   Fix svattr rank mismatch (lcdef_arr) 
+ * 23-SEP-2021, Ph. Amstutz (DESY)
+ *   nvers = '8.51/19'
+ *   Fixed handling of LCAVITY elements in subroutine twopsv
+@@ -60273,7 +60278,7 @@
+       go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
+      +       110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
+      +       210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
+-     +       310, 320, 330, 340, 340, 340, 340, 340, 340, 340), isp
++     +       310, 320, 330, 340, 350, 350, 350, 350, 350, 350), isp
+ 
+ *---- Drift space.
+    10 continue
+@@ -60345,6 +60350,17 @@
+ 
+ *	write(*,*) elmlen
+       go to 500
++*---- quadrupolexy 
++*---- jzemella: 2024-09-11
++  340 continue
++        call suuser(elmlen, arclen, ve, we)
++        call ucopy(q(lcelm+melen), elmlen, mwflt)
++        arclen = elmlen
++        ve(3) = elmlen
++
++      go to 500
++  350 continue
++
+ 
+ 
+ *---- Rectangular bend.
+@@ -60435,9 +60451,6 @@
+ *---- User-defined elements.
+   310 continue
+   320 continue
+-  340 continue
+-        call suuser(elmlen, arclen, ve, we)
+-      go to 500
+ 
+ *---- Lump.
+   230 continue
+@@ -61316,7 +61329,7 @@
+ * Purpose:                                                             *
+ *   Format one attribute value for SAVE or VIEW command.               *
+ * Input:                                                               *
+-*   LBANK(1)  (pointer) Pointer to data bank.                          *
++*   LBANK     (pointer) Pointer to data bank.                          *
+ *   ILINK     (integer) Attribute number.                              *
+ *   ITYPE     (integer) Attribute type code.                           *
+ *----------------------------------------------------------------------*
+@@ -61599,7 +61612,7 @@
+ *----------------------------------------------------------------------*
+ +ca aparam
+       integer idata,ikat,iln,ipr,isp,itype,nkat
+-      integer           lkey(1)
++      integer           lkey(1),lcdef_arr(1)
+ +ca memdum
+ +ca bankhead
+ +ca cmdgroup
+@@ -61654,7 +61667,8 @@
+         if (mod(iq(lq(lkey(1)-2)+idata+mctyp),10) .ne. 0) then
+           call svlitt(', = ')
+           lcdef = lq(lkey(1)-2)
+-          call svattr(lcdef, idata, iatype(ikat))
++          lcdef_arr(1) = lcdef
++          call svattr(lcdef_arr, idata, iatype(ikat))
+         endif
+ 
+ *---- Close group, continue if more.
+@@ -64608,7 +64622,6 @@
+           call sbit1(iq(ltbsav), mtbbuf)
+         endif
+       endif
+-
+       end
+ +dk tbseg
+       subroutine tbseg(ltab, iseg, eflag)
+@@ -64631,10 +64644,8 @@
+ +ca message
+ +ca tbpara
+ +ca tbcomm
+-
+       logical           ok
+       character*(mcnam) tnam
+-
+ *---- Check validity of table.
+       call tbchck('TBSEG ', ltab, ok)
+       eflag = .not. ok
+@@ -67326,7 +67337,7 @@
+       go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
+      +       110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
+      +       210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
+-     +       310, 320, 330, 340, 340, 340, 340, 340, 340, 340), isp
++     +       310, 320, 330, 340, 350, 350, 350, 350, 350, 350), isp
+ 
+ *---- Drift space, monitor, collimator, or beam instrument.
+    10 continue
+@@ -67464,9 +67475,14 @@
+   310 continue
+   320 continue
+   330 continue
++*        call aainfo( 'wiggler_sprung',1,'debug')
+         call tmundu(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
+       go to 500
+   340 continue
++*        call aainfo( 'quadxy_sprung',1,'debug')
++        call tmquadxy(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++        go to 500
++  350 continue
+         call tmuser(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
+ 
+ *---- End of element calculation; check for LUMP.
+@@ -68012,6 +68028,19 @@
+       re(5,6) = dl/(betas*gammas)**2
+       ek(5) = dl*dtbyds
+ 
++      write(*,*) 'cx'  , re(1,1) 
++      write(*,*) 'sx'  , re(1,2)
++      write(*,*) 'cpx' , re(2,1) 
++      write(*,*) 'spx' , re(2,2)
++
++      write(*,*) 'cy'  , re(3,3)
++      write(*,*) 'sy'  , re(3,4)
++      write(*,*) 'spy' , re(4,4)
++      write(*,*) 'cpy' , re(4,3)
++
++
++
++
+ *---- Second-order terms.
+       if (fsec) then
+         call uzero(te, 1, 216*mwflt)
+@@ -68062,6 +68091,206 @@
+       endif
+ 
+       end
+++dk tmquadxy
++      subroutine tmquadxy(fsec, ftrk,fract,orbit, fmap, el, ek, re, te)
++      implicit none
++*----------------------------------------------------------------------*
++* Purpose:                                                             *
++*   TRANSPORT map for xy quadrupole element.                           *
++* Input:                                                               *
++*   FSEC      (logical) If true, return second order terms.            *
++*   FTRK      (logical) If true, track orbit.                          *
++*   FRACT     (real)    Fraction of length to be used.                 *
++* Input/output:                                                        *
++*   ORBIT(6)  (real)    Closed orbit.                                  *
++* Output:                                                              *
++*   FMAP      (logical) If true, element has a map.                    *
++*   EL        (real)    Element length.                                *
++*   EK(6)     (real)    Kick due to element.                           *
++*   RE(6,6)   (real)    Transfer matrix.                               *
++*   TE(6,6,6) (real)    Second-order terms.                            *
++* Important common data:                                               *
++*   LCELM     /REFER/   Current element bank.                          *
++*----------------------------------------------------------------------*
+++ca aparam
++      double precision biby4,cx,cy,dl,dskx,dsky,ek,el,fract,one,orbit,
++     +pt,
++     +qkx,qkxl,qkxl2,qky,qkyl,qkyl2,
++     +re,rfac,skx,sky,sx,sy,te,three,tilt,two
++      logical           fsec, ftrk, fmap
++      dimension         orbit(6), ek(6), re(6,6), te(6,6,6)
+++ca memdum
+++ca bankhead
+++ca cmdgroup
+++ca elmgroup
+++ca beam
+++ca refer
+++ca stflag
++
++      parameter         (one = 1.0d0, two = 2.0d0, three = 3.0d0)
++
++*---- Initialize.
++      call uzero(ek, 1, 6*mwflt)
++      call m66one(re)
++
++
++*---- Fetch data from pool.
++      call ucopy(q(lcelm+melen), el, mwflt)
++      dl = el * fract
++      fmap = dl .ne. 0.0
++      if (.not. fmap) return
++
++      call ucopy(q(lcelm+melen+mcsiz),   skx, mwflt)
++      call ucopy(q(lcelm+melen+2*mcsiz), sky, mwflt)
++
++*      write(*,*) 'el' , el
++*      write(*,*) 'skx', skx
++*      write(*,*) 'sky', sky
++
++*---- Field error.
++      if (lcfld .ne. 0) then
++        call ucopy(q(lcfld+2*mwflt+2), dskx, mwflt)
++        call ucopy(q(lcfld+2*mwflt+3), dsky, mwflt)
++        skx = skx + dskx / el
++        sky = sky + dsky / el
++      endif
++
++
++
++      skx = skx / (one + deltas)
++      sky = sky / (one + deltas)
++*--- apply inversion and scaling
++      skx = skx * elkfact(5)
++      sky = sky * elkfact(5)
++*      write(*,*) 'elkfact' ,elkfact(5)
++*      write(*,*) 'deltas', deltas
++*      write(*,*) 'skx', skx
++*      write(*,*) 'sky', sky
++      
++      call ucopy(q(lcelm+metltq), tilt, mwflt)
++      if (tilt .ne. 0.0) cplxy = .true.
++
++*---- Half radiation effect at exit.
++      if (dorad) then
++        rfac = (arad * gammas**3 * (skx**2+sky**2)/2 * dl / three) * 
++     + (orbit(1)**2 + orbit(3)**2)
++        pt = orbit(6)
++        orbit(2) = orbit(2) - rfac * (one + pt) * orbit(2)
++        orbit(4) = orbit(4) - rfac * (one + pt) * orbit(4)
++        orbit(6) = orbit(6) - rfac * (one + pt) ** 2
++      endif
++
++*---- Set up c's and s's.
++      qkx = sqrt(abs(skx))
++      qkxl = qkx * dl
++      if (abs(qkxl) .lt. 1.0e-3) then
++        qkxl2 = skx * dl**2
++        cx = (1.0 - qkxl2 / 2.0)
++        sx = (1.0 - qkxl2 / 6.0) * dl
++      else if (skx .gt. 0.0) then
++        cx = cos(qkxl)
++        sx = sin(qkxl) / qkx
++      else
++        cx = cosh(qkxl)
++        sx = sinh(qkxl) / qkx
++      endif
++      
++      qky = sqrt(abs(sky))
++      qkyl = qky * dl
++      if (abs(qkyl) .lt. 1.0e-3) then
++        qkyl2 = sky * dl**2
++        cy = (1.0 + qkyl2 / 2.0)
++        sy = (1.0 + qkyl2 / 6.0) * dl
++      else if (sky .gt. 0.0) then
++        cy = cos(qkyl)
++        sy = sin(qkyl) / qky
++      else
++        cy = cosh(qkyl)
++        sy = sinh(qkyl) / qky
++      endif
++
++*---- First-order terms.
++      re(1,1) = cx
++      re(1,2) = sx
++      re(2,1) = -skx * sx
++      re(2,2) = cx
++      re(3,3) = cy
++      re(3,4) = sy
++      re(4,3) = -sky * sy
++      re(4,4) = cy
++      re(5,6) = dl/(betas*gammas)**2
++      ek(5) = dl*dtbyds
++
++*      do 10 i = 1, 6
++*      do 10 j = 1, 6
++*       write(*,*)   re(i,j) 
++   10 continue
++
++
++*      write(*,*) 'cx'  , re(1,1) 
++*      write(*,*) 'sx'  , re(1,2)
++*      write(*,*) 'cpx' , re(2,1) 
++*      write(*,*) 'spx' , re(2,2)
++*
++*      write(*,*) 'cy'  , re(3,3)
++*      write(*,*) 'sy'  , re(3,4)
++*      write(*,*) 'spy' , re(4,4)
++*      write(*,*) 'cpy' , re(4,3)
++
++      
++      
++
++
++*---- Second-order terms.
++      if (fsec) then
++        call uzero(te, 1, 216*mwflt)
++        biby4 = 1.0 / (4.0 * betas)
++*        te(1,1,6) = + skx * dl * sx * biby4
++*        te(1,6,1) = te(1,1,6)
++*        te(2,2,6) = te(1,1,6)
++*        te(2,6,2) = te(1,1,6)
++*        te(1,2,6) = - (sx + dl*cx) * biby4
++*        te(1,6,2) = te(1,2,6)
++*        te(2,1,6) = - skx * (sx - dl*cx) * biby4
++*        te(2,6,1) = te(2,1,6)
++
++*        te(3,3,6) = - sky * dl * sy * biby4
++*        te(3,6,3) = te(3,3,6)
++*        te(4,4,6) = te(3,3,6)
++*        te(4,6,4) = te(3,3,6)
++*        te(3,4,6) = - (sy + dl*cy) * biby4
++*        te(3,6,4) = te(3,4,6)
++*        te(4,3,6) = + sky * (sy - dl*cy) * biby4
++*        te(4,6,3) = te(4,3,6)
++
++*        te(5,1,1) = - skx * (dl - sx*cx) * biby4
++*        te(5,1,2) = + skx * sx**2 * biby4
++*        te(5,2,1) = te(5,1,2)
++*        te(5,2,2) = - (dl + sx*cx) * biby4
++*        te(5,3,3) = + sky * (dl - sy*cy) * biby4
++*        te(5,3,4) = - sky * sy**2 * biby4
++*        te(5,4,3) = te(5,3,4)
++*        te(5,4,4) = - (dl + sy*cy) * biby4
++*        te(5,6,6) = (- 6.0 * re(5,6)) * biby4
++      endif
++
++*---- Apply tilt.
++*      if (tilt .ne. 0.0) call tmtilt(fsec, tilt, ek, re, te)
++
++*---- Track orbit.
++      if (ftrk) call tmtrak(ek, re, te, orbit, orbit)
++
++*---- Half radiation effect at exit.
++      if (dorad) then
++        rfac = (arad * gammas**3 * (skx**2+sky**2) * dl / three) * 
++     +  (orbit(1)**2 + orbit(3)**2)
++        pt = orbit(6)
++        orbit(2) = orbit(2) - rfac * (one + pt) * orbit(2)
++        orbit(4) = orbit(4) - rfac * (one + pt) * orbit(4)
++        orbit(6) = orbit(6) - rfac * (one + pt) ** 2
++      endif
++
++      end
+ +dk tmrefe
+       subroutine tmrefe(lseq)
+       implicit none
+@@ -69491,7 +69720,7 @@
+ +ca beam 
+ +ca pi
+ 
+-      double precision dl,kU,lamU,tilt,uk,ugamma,uphi
++      double precision dl,kU,lamU,tilt,ugamma,ukx,uphix,uky,uphiy,kx,ky
+       integer nPeriod,nPole
+ 
+ *---- Initialize.
+@@ -69500,13 +69729,15 @@
+ 
+ *---- Fetch data from pool, to be filled in, also set FMAP.
+       call ucopy(q(lcelm+melen), el, mwflt)
+-      call ucopy(q(lcelm+melen+mcsiz), kU, mwflt)
+-      call ucopy(q(lcelm+melen+2*mcsiz), lamU, mwflt)
+-      call ucopy(q(lcelm+melen+3*mcsiz), nPeriod,1  )
+-      call ucopy(q(lcelm+melen+4*mcsiz), nPole,1 )
+-      call ucopy(q(lcelm+melen+5*mcsiz), tilt,mwflt )
++      call ucopy(q(lcelm+melen+mcsiz), kx, mwflt)
++      call ucopy(q(lcelm+melen+2*mcsiz), ky, mwflt)
++      call ucopy(q(lcelm+melen+3*mcsiz), lamU, mwflt)
++      call ucopy(q(lcelm+melen+4*mcsiz), nPeriod,1  )
++      call ucopy(q(lcelm+melen+5*mcsiz), nPole,1 )
++      !call ucopy(q(lcelm+melen+6*mcsiz), tilt,mwflt )
+ *      write(*,*) 'LENGTH: ', el, melen
+-*      write(*,*) 'KVAL: ', kU
++*      write(*,*) 'Kx: ', kx
++*      write(*,*) 'Ky: ', ky
+ *      write(*,*) 'Undulator period: ', lamU
+ *      write(*,*) '# periods: ', nPeriod
+ *      write(*,*) '# poles: ', nPole 
+@@ -69529,32 +69760,72 @@
+  
+ *---- Transfer matrix, to be filled in.
+       if ( lamU .gt. 0.0 ) then
+-        uk= 2*pi**2 * kU**2 / ( lamU**2 * gammas**2)
+-        uk=uk/(1.0+deltas)
+-        uphi=el*sqrt(uk)
++   
++        !kx=kU*sin(tilt)
++        !ky=kU*cos(tilt)
++
++        ukx= 2*pi**2 * kx**2 / ( lamU**2 * gammas**2)
++        uky= 2*pi**2 * ky**2 / ( lamU**2 * gammas**2)
++
++        !ukx=kx
++        !uky=ky
++
++        ukx=ukx/(1.0+deltas)
++        uphix=el*sqrt(ukx)
++        
++        uky=uky/(1.0+deltas)
++        uphiy=el*sqrt(uky)
++      else
++        ukx= 1.0
++        uphix=0.0
++        uky= 1.0
++        uphiy=0.0
++      endif
++      write(*,*) kx,ky,lamU, gammas
++      write(*,*) 'horizontal: kx, ukx, uphix: ' , kx, ukx, uphix
++      write(*,*) 'vertical:   ky, uky, uphiy: ' , ky, uky, uphiy
++
++      
++
++
++      re(1,1)=cos(uphix)
++      if ( lamU .gt. 0.0 ) then
++        if ( ukx .gt. 0.0 ) then  
++           re(1,2) = (1/sqrt(ukx))*sin(uphix)
++        else
++           re(1,2) = dl
++        endif
+       else
+-        uk= 1.0
+-        uphi=0.0
++        re(1,2) = dl
+       endif
+-*      write(*,*) kU,lamU,gammas, uk, uphi
++      re(2,1) =-sqrt(ukx)*sin(uphix)
++      re(2,2) = cos(uphix)
++
+ 
+-      re(1,2)=dl
+-      re(3,3)=cos(uphi)
++
++
++      re(3,3)=cos(uphiy)
+       if ( lamU .gt. 0.0 ) then
+-        re(3,4) = (1/sqrt(uk))*sin(uphi)
++        if ( uky .gt. 0.0 ) then  
++          re(3,4) = (1/sqrt(uky))*sin(uphiy)
++        else
++           re(3,4) = dl
++        endif
+       else
+         re(3,4) = dl
+       endif
+-      re(4,3) =-sqrt(uk)*sin(uphi)
+-      re(4,4) = cos(uphi)
++      re(4,3) =-sqrt(uky)*sin(uphiy)
++      re(4,4) = cos(uphiy)
+  
+ *---- Second-order terms, to be filled in.
+       if (fsec) then
+         call uzero(te, 1, 216*mwflt)
+       endif
+  
+-*---- Apply tilt.
+-      if (tilt .ne. 0.0) call tmtilt(fsec, tilt, ek, re, te)
++*---- Apply tilt. 
++*---- undualtors can not be tilted. Tilt is used to calc kx,ky from kU using sin(tilt)  and cos(tilt) 
++*---- undulators are assumed to be vertical
++*----if (tilt .ne. 0.0) call tmtilt(fsec, tilt, ek, re, te)
+ 
+ *---- Track orbit.
+       if (ftrk) call tmtrak(ek, re, te, orbit, orbit)
+@@ -69745,7 +70016,7 @@
+         go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
+      +         110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
+      +         210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
+-     +         310, 320, 330, 340, 340, 340, 340, 340, 340, 340), isp
++     +         310, 320, 330, 340, 350, 350, 350, 350, 350, 350), isp
+ 
+ *---- Drift.
+    10   continue
+@@ -69951,13 +70222,7 @@
+ 
+   330   continue
+ ** jzemella 2016-05-26: add parameter for undulator
+-*---- TMUSER
+-
+-
+-
+-
+-
+-
++*---- TMUNDU
+           call ucopy(q(lcelm+melen), temp(1), mwflt)
+           call ucopy(q(lcelm+melen+mcsiz), temp(2), mwflt)
+           call ucopy(q(lcelm+melen+2*mcsiz), temp(3), mwflt)
+@@ -69979,6 +70244,11 @@
+ *          write(*,*) temp(9)
+ *          write(*,*) temp(0)
+   340   continue
++*---- TMQUADXY
++          call ucopy(q(lcelm+melen), temp(1), mwflt)
++          call ucopy(q(lcelm+melen+mcsiz), temp(2), mwflt)
++          call ucopy(q(lcelm+melen+2*mcsiz), temp(3), mwflt)
++  350   continue
+   500   continue
+       endif
+ 
+@@ -74001,7 +74271,7 @@
+       go to ( 10,  20,  30,  40,  50,  60,  70,  80,  90, 100,
+      +       110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
+      +       210, 220, 230, 240, 250, 260, 270, 280, 290, 300,
+-     +       310, 310, 310, 310, 310, 310, 310, 310, 310, 310), isp
++     +       310, 320, 330, 340, 350, 350, 350, 350, 350, 350), isp
+ 
+ *---- Drift space, monitors, beam instrument.
+    10 continue
+@@ -74166,6 +74436,17 @@
+ 
+ *---- User-defined elements.
+   310 continue
++  320 continue
++  330 continue
++        call tmundu(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++        call tttrak(ek, re, te, track, ktrack)
++      go to 500
++  340 continue
++        call tmquadxy(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
++        call tttrak(ek, re, te, track, ktrack)
++      go to 500
++       
++  350 continue
+         call tmuser(fsec, ftrk, one, orbit, fmap, el, ek, re, te)
+         call tttrak(ek, re, te, track, ktrack)
+       go to 500
+@@ -79132,7 +79413,7 @@
+      +sk2,sk2l,sk3,sk3l,sk4l,sk5l,sk6l,sk7l,sk8l,sk9l,sks,sksl,spos,
+      +ss0l,ss1l,ss2l,ss3l,ss4l,ss5l,ss6l,ss7l,ss8l,ss9l,t,t2,ta,table,
+      +tb,te,temp,tg,tilt,tw,utwopi,vkik,volt,wxx,wyy,x,xalf,xbet,xco,
+-     +xkick,xmu,y,yalf,ybet,yco,ykick,ymu,zero,two
++     +xkick,xmu,y,yalf,ybet,yco,ykick,ymu,zero,two, skx,sky
+       character*(mcnam) ctab(*)
+ +ca memdum
+ +ca bankhead
+@@ -79340,7 +79621,17 @@
+   290       continue
+   300       continue
+   310       continue
++  320       continue
++  330       continue
++
++                call tmundu(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++            go to 500
+   340       continue
++              call ucopy(q(lcelm+melen+mcsiz ), skx, mwflt)
++              call ucopy(q(lcelm+melen+2*mcsiz ), sky, mwflt)
++              call tmquadxy(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
++            go to 500
++  350       continue
+             if (kflag .eq. 3) then
+               call tmdrf(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
+             endif
+@@ -79534,14 +79825,7 @@
+   140       continue
+   220       continue
+   230       continue
+-  320       continue
+-  330       continue
+-  350       continue
+-+if desy
+-  270       continue
+-+el
+   370       continue
+-+ei
+   380       continue
+   390       continue
+   400       continue

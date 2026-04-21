@@ -38,10 +38,18 @@ patch-17: $(S)/mad8.ss
 	@echo "==> Patch 8.51/17 (Vogt) angewendet aber den hunk fail entfernt in dem orig patch"
 
 patch-18:
-	patch -p1 source/mad8.ss < $(PATCHES)/patch_18_lcorr/mad8.ss_mad8.51.18.patch
-	patch -p1 source/dict    < $(PATCHES)/patch_18_lcorr/dict_mad8.51.18.patch
+	patch -p1 source/mad8.ss < $(PATCHES)/mad8.51.18.patch
 	@echo "==> 8.51/18: Zemella - LCORRECT angewendet"
 
+patch-19:
+	patch -p1 source/mad8.ss < $(PATCHES)/mad8.51.19.patch
+	@echo "==> 8.51/19: Amstutz - angewendet"
+
+patch-20:
+	patch -p1 source/mad8.ss < $(PATCHES)/mad8.ss_mad8.51.20jz_quadxy_and_others.patch
+	patch -p1 source/dict < $(PATCHES)/dict_mad8.51.20.patch
+	@echo "==> 8.51/20: Zemella - QUADRUPOLEXY + Wiggler kx/ky + svattr fix angewendet + dict update that wiggler and quadxy and lcorr are working"
+        
 
 # ---------------------------------------------------------------------------
 # ASTUCE Praeprozessor
