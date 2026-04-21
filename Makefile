@@ -48,6 +48,7 @@ patch-19:
 patch-20:
 	patch -p1 source/mad8.ss < $(PATCHES)/mad8.ss_mad8.51.20jz_quadxy_and_others.patch
 	patch -p1 source/dict < $(PATCHES)/dict_mad8.51.20.patch
+	patch -p1 source/mad8.ss < $(PATCHES)/mad8.ss_mad8.51.20_370fix.patch
 	@echo "==> 8.51/20: Zemella - QUADRUPOLEXY + Wiggler kx/ky + svattr fix angewendet + dict update that wiggler and quadxy and lcorr are working"
         
 

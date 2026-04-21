@@ -79825,7 +79825,7 @@ C    +       10X,'T566(approx) =',1PG18.6/)
   140       continue
   220       continue
   230       continue
-  370       continue
+  270       continue
   380       continue
   390       continue
   400       continue

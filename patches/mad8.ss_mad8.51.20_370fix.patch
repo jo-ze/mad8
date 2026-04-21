@@ -1,0 +1,13 @@
+diff --git a/source/mad8.ss b/source/mad8.ss
+index 10cb4af..8760c9b 100644
+--- a/source/mad8.ss
++++ b/source/mad8.ss
+@@ -79825,7 +79825,7 @@ C    +       10X,'T566(approx) =',1PG18.6/)
+   140       continue
+   220       continue
+   230       continue
+-  370       continue
++  270       continue
+   380       continue
+   390       continue
+   400       continue
