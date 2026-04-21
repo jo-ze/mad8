@@ -16,6 +16,9 @@
 * fallout from making these changes to the dict-file.
 *
 *-------------------------------------------------------------------------------
+* 23-SEP-2021, Ph. Amstutz (DESY)
+*   nvers = '8.51/19'
+*   Fixed handling of LCAVITY elements in subroutine twopsv
 * 26-NOV-2020, J. Zemella (DESY)
 *   new nvers = 8.51/18''
 *   Add new module lcorrect for linac orbit correction containing all function 
@@ -4171,7 +4174,7 @@
 *wd   nvers = '8.51/15s'
 *mv   nvers = '8.51/16'
 +if desy
-      nvers = '8.51/18'
+      nvers = '8.51/19'
 +el
       nvers = '8.51/15s'
 +ei
@@ -79098,6 +79101,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *   FRACT     (real)    Fraction of element for interpolation.         *
 *----------------------------------------------------------------------*
 +if desy
+* Modified: 23-SEP-2021, Ph. Amstutz (DESY)                            *
+*   Corrected ``go to'' label (270->370) and element attribute         *
+*   biases for LCAVITY elements                                        *
 * Modified: 03-APR-2008, M. Vogt (DESY)                                *
 *   Use TMLCAV instead TMDRF, added ENERGY to TABLE, MAXCOL:70->71,etc *
 +ei
@@ -79310,11 +79316,18 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ei
 
 *---- LCAV cavity.
++if desy
+  370       continue
+              call ucopy(q(lcelm+medel),  volt, mwflt)
+              call ucopy(q(lcelm+mefrql), freq, mwflt)
+              call ucopy(q(lcelm+mephil), elag, mwflt)
++el
   270       continue
               call ucopy(q(lcelm+mevltc), volt, mwflt)
               call ucopy(q(lcelm+mefrqc), freq, mwflt)
               call ucopy(q(lcelm+melagc), elag, mwflt)
               harm = iq(lcelm+mehrmc)
++ei
               if (kflag .eq. 3) then
 +if desy
                 call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
@@ -79524,7 +79537,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
   320       continue
   330       continue
   350       continue
++if desy
+  270       continue
++el
   370       continue
++ei
   380       continue
   390       continue
   400       continue
