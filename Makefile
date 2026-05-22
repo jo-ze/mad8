@@ -6,7 +6,7 @@
   FCOMP  = gfortran
   FCOPTS = -std=legacy -no-pie -fno-f2c -fno-automatic -O1
   CC     = gcc
-  CFLAGS = -g -ansi -Wall -D_SWAP_ -D_LINUX_ -D__LINUX__
+  CFLAGS = -g -ansi -Wall -D_SWAP_ -D_LINUX_ -D__LINUX__ -I/opt/X11/include -Wno-error=implicit-function-declaration
 
 #  CERN = /usr/lib/x86_64-linux-gnu
 #  LIBS = $(CERN)/libmathlib.a $(CERN)/libpacklib.a $(CERN)/libkernlib.a -lX11
@@ -14,7 +14,7 @@
   LIBS = $(CERN)/mathlib/libmathlib.a \
          $(CERN)/packlib/libpacklib.a \
          $(CERN)/kernlib/libkernlib.a \
-         -lX11
+         -L/opt/X11/lib -lX11
 
 
   S   = source
