@@ -1,0 +1,84 @@
+commit 10df1d2cf40b311938d08ed3949caa0a20593e0b
+Author: johann zemella <johann.zemella@desy.de>
+Date:   Tue Jul 28 11:08:58 2026 +0200
+
+    TMUNDU: fix for variable output
+
+diff --git a/source/mad8.ss b/source/mad8.ss
+index 5dca606..4b9cc9e 100644
+--- a/source/mad8.ss
++++ b/source/mad8.ss
+@@ -16,6 +16,10 @@
+ * fallout from making these changes to the dict-file.
+ *
+ *-------------------------------------------------------------------------------
++* 28-JUL-2026, J. Zemella (DESY)
++*   nvers = '8.51/22'
++*   TMUNDU: kx/ky, lperiod, nperiods, npoles werden jetzt gespeichert
++*    und beim Auslesen korrekt zugeordnet (vorher inkonsistente Reihenfolg
+ * 21-APR-2026, J. Zemella (DESY)
+ *   nvers = '8.51/21'
+ *   in order to be downwards compatible the tmundu has been adapted
+@@ -69754,9 +69758,14 @@ c------------------------
+ 
+       if ( lamU .le. 0.0 ) then
+         if ( npole .gt. 0.0) then
+-          lamU=el/npole*2
++          nPeriod=nPole/2
++          lamU=el/nPeriod
++          call ucopy(lamU,    q(lcelm+melen+4*mcsiz),  mwflt)  ! lperiod
++          call ucopy(nPeriod, q(lcelm+melen+5*mcsiz),  1    )  ! nperiods
+         elseif (nperiod .gt. 0.0) then
+           lamU=el/nperiod
++          nPole=nPeriod*2
++          call ucopy(nPole,q(lcelm+melen+6*mcsiz), 1 )  ! npoles
+         endif
+       endif
+ 
+@@ -69767,6 +69776,9 @@ c------------------------
+         if ( kU .gt. 0.0 ) then
+           kx=kU*sin(tilt)
+           ky=kU*cos(tilt)
++          call ucopy(kx, q(lcelm+melen+2*mcsiz),  mwflt)  ! kx
++          call ucopy(ky, q(lcelm+melen+3*mcsiz),  mwflt)  ! ky
++
+         endif 
+ 
+ 
+@@ -70226,26 +70238,16 @@ c------------------------
+   330   continue
+ ** jzemella 2016-05-26: add parameter for undulator
+ *---- TMUNDU
+-          call ucopy(q(lcelm+melen), temp(1), mwflt)
+-          call ucopy(q(lcelm+melen+mcsiz), temp(2), mwflt)
+-          call ucopy(q(lcelm+melen+2*mcsiz), temp(3), mwflt)
+-          call ucopy(q(lcelm+melen+3*mcsiz), itmp,1)
+-          temp(4)=dble(itmp)
+-          call ucopy(q(lcelm+melen+4*mcsiz), itmp,1)
+-          temp(3)=dble(itmp)
+-          call ucopy(q(lcelm+melen+5*mcsiz), temp(5), mwflt)
+-*          call ucopy(q(lcelm+medel), temp(7), mwflt)
+-*          call ucopy(q(lcelm+mephil), temp(8), mwflt)
+-*          call ucopy(q(lcelm+melosl), temp(9), mwflt)
+-*          write(*,*) temp(1)
+-*          write(*,*) temp(2)
+-*          write(*,*) temp(3)
+-*          write(*,*) temp(4)
+-*          write(*,*) temp(5)
+-*          write(*,*) temp(7)
+-*          write(*,*) temp(8)
+-*          write(*,*) temp(9)
+-*          write(*,*) temp(0)
++          call ucopy(q(lcelm+melen),          temp(1), mwflt)  ! l
++          call ucopy(q(lcelm+melen+mcsiz),    temp(2), mwflt)  ! kU
++          call ucopy(q(lcelm+melen+2*mcsiz),  temp(3), mwflt)  ! kx
++          call ucopy(q(lcelm+melen+3*mcsiz),  temp(4), mwflt)  ! ky
++          call ucopy(q(lcelm+melen+4*mcsiz),  temp(6), mwflt)  ! lperiod
++          call ucopy(q(lcelm+melen+5*mcsiz),  itmp,    1     )  ! nperiods
++          temp(7)=dble(itmp)
++          call ucopy(q(lcelm+melen+6*mcsiz),  itmp,    1     )  ! npoles
++          temp(8)=dble(itmp)
++          call ucopy(q(lcelm+melen+7*mcsiz),  temp(5), mwflt)  ! tilt
+   340   continue
+ *---- TMQUADXY
+           call ucopy(q(lcelm+melen), temp(1), mwflt)

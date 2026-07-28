@@ -17,6 +17,12 @@
 *
 *-------------------------------------------------------------------------------
 * 28-JUL-2026, J. Zemella (DESY)
+*   nvers = '8.51/23'
+*   TWOPSV: save/restore ENER1, EN0, BETAS, GAMMAS around the TMLCAV
+*   extrapolation call (CENTRE/INTERPOLATE). TMLCAV increments these as
+*   a side effect, which made OPTICS accumulate 1.5x the energy gain
+*   per LCAVITY since the 8.51/19 label fix.
+* 28-JUL-2026, J. Zemella (DESY)
 *   nvers = '8.51/22'
 *   TMUNDU: kx/ky, lperiod, nperiods, npoles werden jetzt gespeichert
 *    und beim Auslesen korrekt zugeordnet (vorher inkonsistente Reihenfolg
@@ -4186,7 +4192,7 @@
 *wd   nvers = '8.51/15s'
 *mv   nvers = '8.51/16'
 +if desy
-      nvers = '8.51/19'
+      nvers = '8.51/23'
 +el
       nvers = '8.51/15s'
 +ei
@@ -79387,6 +79393,9 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 *   FRACT     (real)    Fraction of element for interpolation.         *
 *----------------------------------------------------------------------*
 +if desy
+* Modified: 28-JUL-2026, J. Zemella (DESY)                             *
+*   v8.51/23: save/restore ENER1,EN0,BETAS,GAMMAS around TMLCAV call   *
+*   (CENTRE/INTERPOLATE) to avoid 1.5x energy accumulation in OPTICS   *
 * Modified: 23-SEP-2021, Ph. Amstutz (DESY)                            *
 *   Corrected ``go to'' label (270->370) and element attribute         *
 *   biases for LCAVITY elements                                        *
@@ -79420,6 +79429,11 @@ C    +       10X,'T566(approx) =',1PG18.6/)
      +tb,te,temp,tg,tilt,tw,utwopi,vkik,volt,wxx,wyy,x,xalf,xbet,xco,
      +xkick,xmu,y,yalf,ybet,yco,ykick,ymu,zero,two, skx,sky
       character*(mcnam) ctab(*)
++if desy
+      double precision  ensv,en0sv,btsv,gmsv
+      logical           ensvfl
+      data ensvfl / .false. /
++ei
 +ca memdum
 +ca bankhead
 +ca cmdgroup
@@ -79616,6 +79630,14 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +ei
               if (kflag .eq. 3) then
 +if desy
+*---- v8.51/23: save global energy state; TMLCAV increments ENER1,
+*     EN0, BETAS, GAMMAS as a side effect even for partial maps
+*     (CENTRE with FRACT=0.5, INTERPOLATE with arbitrary FRACT).
+                ensvfl = .true.
+                ensv   = ener1
+                en0sv  = en0
+                btsv   = betas
+                gmsv   = gammas
                 call tmlcav(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
 +el
                 call tmdrf(.true.,.false.,fract,orbit,fmap,el,ek,re,te)
@@ -79893,6 +79915,17 @@ C    +       10X,'T566(approx) =',1PG18.6/)
 +if desy
 *---- Energy
             energy = ener1
+*---- v8.51/23: restore energy state saved before TMLCAV so that the
+*     subsequent TMMAP in TWOPGO starts from the entrance energy and
+*     adds exactly one full DELTAE per cavity. The ENERGY value for
+*     the table row above keeps the correct centre/partial energy.
+          if (ensvfl) then
+            ener1  = ensv
+            en0    = en0sv
+            betas  = btsv
+            gammas = gmsv
+            ensvfl = .false.
+          endif
 +ei
 *---- Longitudinal position and energy error.
           spos = suml + fract * el
