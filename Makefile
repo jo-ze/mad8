@@ -6,16 +6,26 @@
   FCOMP  = gfortran
   FCOPTS = -std=legacy -no-pie -fno-f2c -fno-automatic -O1
   CC     = gcc
-  CFLAGS = -g -ansi -Wall -D_SWAP_ -D_LINUX_ -D__LINUX__ -I/opt/X11/include -Wno-error=implicit-function-declaration
 
-#  CERN = /usr/lib/x86_64-linux-gnu
-#  LIBS = $(CERN)/libmathlib.a $(CERN)/libpacklib.a $(CERN)/libkernlib.a -lX11
+  UNAME_S := $(shell uname -s)
+  ifeq ($(UNAME_S),Darwin)
+    OSFLAGS  = -D_SWAP_ -D__MAC__
+    X11FLAGS = -I/opt/X11/include -Wno-error=implicit-function-declaration
+    X11LIBS  = -L/opt/X11/lib
+  else
+    OSFLAGS  = -D_SWAP_ -D_LINUX_ -D__LINUX__
+    X11FLAGS =
+    X11LIBS  =
+  endif
+
+  CFLAGS = -g -ansi -Wall -D_SWAP_ -D_LINUX_ -D__LINUX__ $(X11FLAGS)
   CERN = /home/johann/Software/cernlib/cernlib-2023.10.31.0/build
   LIBS = $(CERN)/mathlib/libmathlib.a \
          $(CERN)/packlib/libpacklib.a \
          $(CERN)/kernlib/libkernlib.a \
-         -L/opt/X11/lib -lX11
+         $(X11LIBS) -lX11
 
+  CFLAGS = -g -ansi -Wall $(OSFLAGS) $(X11FLAGS)
 
   S   = source
   OBJ = objects
