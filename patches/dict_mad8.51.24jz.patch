@@ -1,0 +1,29 @@
+diff --git a/source/dict b/source/dict
+index e178355..33b0e42 100644
+--- a/source/dict
++++ b/source/dict
+@@ -355,7 +355,23 @@ lcavity:      keyword, pr=5, sp=27, &
+               nbin     = (i(1), =0), &
+               binmax   = (r(1), =0.0), &
+               lfile    = (s(1), =" "), &
+-              tfile    = (s(1), =" ")
++              tfile    = (s(1), =" "), &
++              vxupr    = (r(1), =0.0), &
++              vxupi    = (r(1), =0.0), &
++              vyupr    = (r(1), =0.0), &
++              vyupi    = (r(1), =0.0), &
++              vxxupr   = (r(1), =0.0), &
++              vxxupi   = (r(1), =0.0), &
++              vxyupr   = (r(1), =0.0), &
++              vxyupi   = (r(1), =0.0), &
++              vxdnr    = (r(1), =0.0), &
++              vxdni    = (r(1), =0.0), &
++              vydnr    = (r(1), =0.0), &
++              vydni    = (r(1), =0.0), &
++              vxxdnr   = (r(1), =0.0), &
++              vxxdni   = (r(1), =0.0), &
++              vxydnr   = (r(1), =0.0), &
++              vxydni   = (r(1), =0.0)
+ 
+ profile   :   keyword, pr=5, sp=28, &
+               type     = (n(1), ='PROFILE'), &

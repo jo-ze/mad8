@@ -1,0 +1,131 @@
+diff --git a/source/mad8.ss b/source/mad8.ss
+index 73910fc..07b6ad0 100644
+--- a/source/mad8.ss
++++ b/source/mad8.ss
+@@ -16,6 +16,13 @@
+ * fallout from making these changes to the dict-file.
+ *
+ *-------------------------------------------------------------------------------
++* 18-DEC-2026, J. Zemella (DESY)
++*   nvers = '8.51/24'
++*   LCAVITY: RF coupler kicks (M. Dohlus, J. Heller, JACoW 2018), same
++*   model as OCELOT Cavity (vx_up, vy_up, vxx_up, vxy_up, ..._down).
++*   New attributes VX..UPR/UPI, VX..DNR/DNI (Re/Im). TMLCAV applies the
++*   upstream kick at E_in and the downstream kick at E_out (FRACT=1
++*   only). First order (EK, RE); TTLCAV (TRACK) not yet included.
+ * 28-JUL-2026, J. Zemella (DESY)
+ *   nvers = '8.51/23'
+ *   TWOPSV: save/restore ENER1, EN0, BETAS, GAMMAS around the TMLCAV
+@@ -4192,7 +4199,7 @@
+ *wd   nvers = '8.51/15s'
+ *mv   nvers = '8.51/16'
+ +if desy
+-      nvers = '8.51/23'
++      nvers = '8.51/24'
+ +el
+       nvers = '8.51/15s'
+ +ei
+@@ -66793,6 +66800,8 @@ c------------------------
+ *   LCELM     /REFER/   Current element bank.                          *
+ *----------------------------------------------------------------------*
+ +if desy
++* Modified: 18-DEC-2026, J. Zemella (DESY)                             *
++*   v8.51/24: coupler kicks up-/downstream via TMCPLK and TMCAT1       *
+ * Modified: 03-APR-2008, M. Vogt (DESY)                                *
+ *   introduced FRACT to be able to call TMLCAV from TWOPSV (table-     *
+ *   -builder for OPTICS command). The Rosenzweig-Serafini-Matrix,      *
+@@ -66858,6 +66867,9 @@ c------------------------
+       double precision deltae, phi0, freq, eloss, volt_err, vrf,
+      +phirf, etas, denergy, factor, alag_err, omega
+       double precision alph
++      double precision vc, cq(16), ec(6), rc(6,6), tc(6,6,6)
++      logical cplon
++      integer i
+ +el
+       double precision deltae, phi0, freq, eloss, volt_err, vrf,
+      +phirf, etas, denergy, fact, alag_err, omega
+@@ -66910,11 +66922,21 @@ c------------------------
+ *--- volt_err in MeV
+       call ucopy(q(lcelm+melen+6*mcsiz), volt_err, mwflt)
+ +if desy
++*--- v8.51/24: full cavity voltage in GeV for coupler kicks
++      vc = ten3m * (deltae + volt_err)
+ *--- only specified fraction / overwrite local volt_err
+       volt_err = volt_err * fract
+ +ei
+ *--- alag_err in radians/2pi
+       call ucopy(q(lcelm+melen+7*mcsiz), alag_err, mwflt)
+++if desy
++*--- v8.51/24: coupler kick coefficients (attributes #14..#29)
++      cplon = .false.
++      do 10 i = 1, 16
++        call ucopy(q(lcelm+melen+(12+i)*mcsiz), cq(i), mwflt)
++        cplon = cplon .or. cq(i) .ne. zero
++   10 continue
+++ei
+ 
+ *---- If structure is excited, or if there's beam loading, use full map.
+ +if desy
+@@ -67073,6 +67095,21 @@ c------------------------
+           te(5,6,6) = te(1,2,6) * three / (betas * gammas)**2
+         endif
+ 
+++if desy
++*---- v8.51/24: coupler kicks. Upstream at E_in (slice starts at the
++*     entrance), downstream at E_out only for the full map (FRACT=1).
++        if (cplon) then
++          call uzero(tc, 1, 216*mwflt)
++          call tmcplk(cq(1), vc, phirf+alag_err, ener1, ec, rc)
++          call tmcat1(fsec, ek, re, te, ec, rc, tc, ek, re, te)
++          if (fract .eq. one) then
++            call tmcplk(cq(9), vc, phirf+alag_err, ener1+denergy,
++     +                  ec, rc)
++            call tmcat1(fsec, ec, rc, tc, ek, re, te, ek, re, te)
++          endif
++        endif
+++ei
++
+ *---- Energy change.
+         ener1 = ener1 + denergy
+ 
+@@ -67109,6 +67146,40 @@ c------------------------
+ 
+  900  format ('Set the initial energy value to: ',1pg12.5)
+ 
++      end
+++dk tmcplk
++      subroutine tmcplk(c, v, ph, e, ec, rc)
++      implicit none
++*----------------------------------------------------------------------*
++* Purpose:                                                             *
++*   Thin RF coupler kick (M. Dohlus, J. Heller, JACoW 2018; OCELOT):   *
++*   (px,py) += V/E * Re[ exp(i*PH) * ( (VX,VY) + M*(x,y) ) ],          *
++*   M = ((VXX,VXY),(VXY,-VXX)).                                        *
++* Input:                                                               *
++*   C(8)      (real)    Re/Im of VX, VY, VXX [1/m], VXY [1/m].         *
++*   V         (real)    Cavity voltage [GV].                           *
++*   PH        (real)    RF phase [rad], crest = 0.                     *
++*   E         (real)    Energy at coupler [GeV].                       *
++* Output:                                                              *
++*   EC(6), RC(6,6)      Zero- and first-order map.                     *
++*----------------------------------------------------------------------*
++* Created:  18-DEC-2026, J. Zemella (DESY), v8.51/24                   *
++*----------------------------------------------------------------------*
+++ca aparam
++      double precision c(8), v, ph, e, ec(6), rc(6,6), f, cs, sn
++
++      f  = v / e
++      cs = cos(ph)
++      sn = sin(ph)
++      call uzero(ec, 1, 6*mwflt)
++      call m66one(rc)
++      ec(2)   = f * (c(1) * cs - c(2) * sn)
++      ec(4)   = f * (c(3) * cs - c(4) * sn)
++      rc(2,1) = f * (c(5) * cs - c(6) * sn)
++      rc(2,3) = f * (c(7) * cs - c(8) * sn)
++      rc(4,1) = rc(2,3)
++      rc(4,3) = - rc(2,1)
++
+       end
+ +dk tmlump
+       subroutine tmlump(fsec, ftrk, orbit, fmap, el, ek, re, te)
